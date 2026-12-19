@@ -1,0 +1,28 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/apolix-ast",
+  "crates/apolix-lexer",
+  "crates/apolix-parser",
+  "crates/apolix-types",
+  "crates/apolix-semantics",
+  "crates/apolix-ir",
+  "crates/apolix-bytecode",
+  "crates/apolix-memory",
+  "crates/apolix-vm",
+  "crates/apolix-runtime",
+  "crates/apolix-compiler",
+  "crates/apolix-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+repository = "https://github.com/lakindusathsara44-bit/Apolix"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = "warn"

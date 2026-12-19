@@ -12,6 +12,8 @@ This is a plan, not a list of completed features.
 - [x] Select ML-family concepts as design inspiration, not an OCaml dependency.
 - [x] Select hybrid GC and deterministic resource ownership direction.
 - [ ] Freeze lexical rules and formal grammar.
+- [x] Add a separate 0.2 core-syntax AST model without breaking the v0.1 AST.
+- [ ] Implement the 0.2 core-syntax parser and parser conformance tests.
 - [ ] Specify primitive types and numeric semantics.
 
 ## 0.1 — Frontend

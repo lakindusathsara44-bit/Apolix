@@ -11,18 +11,16 @@ This is a plan, not a list of completed features.
 - [x] Select hybrid GC and deterministic resource ownership direction.
 - [ ] Freeze lexical rules and formal grammar.
 - [ ] Specify primitive types and numeric semantics.
-- [ ] Specify source spans and diagnostic format.
 
 ## 0.1 — Frontend
-- [x] Initial lexer API, token kinds, source spans, and lexical diagnostics implemented.
-- [x] Lexer unit tests added for keywords, identifiers, numbers, operators, strings, comments, Unicode spans, and invalid input.
-- [x] Draft lexical specification documented.
-- [ ] Lexer CI run and review; freeze lexical rules.
-- [ ] Parser and AST.
-- [ ] Syntax diagnostics.
-- [ ] Name resolution.
-- [ ] Static type checker.
-- [x] Lexer unit tests added; parser and semantic tests remain pending.
+- [x] Lexer API, token kinds, source spans, lexical diagnostics, and lexer unit tests.
+- [x] Draft lexical specification.
+- [x] Initial AST node model with source spans.
+- [x] Parser v0.1: project structure, declarations, assignments, display/return, conditionals, loops, functions, calls, and Pratt expressions.
+- [x] Parser unit tests for the hello program, precedence, nested blocks/functions, and malformed syntax.
+- [ ] Run CI on the latest frontend commits and review compiler diagnostics.
+- [ ] Name resolution and static type checker.
+- [ ] Freeze grammar and diagnostic format.
 
 ## 0.2 — Execution
 - [ ] Typed IR.
@@ -33,7 +31,6 @@ This is a plan, not a list of completed features.
 
 ## 0.3 — Type system
 - [ ] Type inference.
-- [ ] Functions and modules.
 - [ ] Algebraic data types and pattern matching.
 - [ ] Generics and constraints.
 - [ ] Type-system tests.
@@ -63,4 +60,4 @@ This is a plan, not a list of completed features.
 - [ ] Conformance suite passes on supported targets.
 - [ ] Stable release criteria approved.
 
-The ALS 1.0 design baseline does not imply that a stable compiler exists.
+ALS 1.0 is a design baseline, not a stable compiler release.

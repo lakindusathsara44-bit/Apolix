@@ -1,12 +1,12 @@
 //! Recursive-descent and Pratt parser for the Apolix draft grammar.
 
 mod core;
-pub use core::{parse_core, CoreParseError, CoreParserError};
 use apolix_ast::{
     BinaryOperator as B, Expression as E, Parameter, Program, Statement as S, TypeName as T,
     UnaryOperator as U,
 };
 use apolix_lexer::{Span, Token, TokenKind as K, lex};
+pub use core::{CoreParseError, CoreParserError, parse_core};
 use std::fmt;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParseError {

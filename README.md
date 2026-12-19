@@ -35,6 +35,9 @@
 
 ## Development status
 
+- Lexer v0.1: initial tokenizer, token spans, lexical errors, and unit tests are implemented.
+- Parser, type checker, interpreter, bytecode VM, garbage collector, and LLVM backend are not implemented yet.
+
 See [ROADMAP.md](docs/ROADMAP.md). Do not rely on the current scaffold as an executable compiler yet.
 
 ## License

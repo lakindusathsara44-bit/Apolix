@@ -1,3 +1,6 @@
+mod core;
+pub use core::{CoreFunctionSignature, CoreSemanticModel, analyze_core};
+
 //! Static semantic analysis for Apolix.
 //!
 //! This pass checks lexical scope, declarations, function calls, return values,

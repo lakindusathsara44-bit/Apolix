@@ -4,5 +4,8 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[dependencies]
+apolix-lexer = { path = "../apolix-lexer" }
+
 [lints]
 workspace = true

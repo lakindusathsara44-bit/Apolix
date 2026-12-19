@@ -43,6 +43,7 @@
 - [Compiler Architecture](docs/ARCHITECTURE.md)
 - [Memory Model](docs/MEMORY_MODEL.md)
 - [Learning and Language Design Principles](docs/LEARNING_PRINCIPLES.md)
+- [Language Identity and Core Syntax Proposal](docs/LANGUAGE_IDENTITY.md)
 - [Development Roadmap](docs/ROADMAP.md)
 - [Apolix Web Design Proposal](docs/WEB_DESIGN.md)
 

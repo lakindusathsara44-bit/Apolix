@@ -1,0 +1,12 @@
+[package]
+name = "apolix-parser"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+apolix-ast = { path = "../apolix-ast" }
+apolix-lexer = { path = "../apolix-lexer" }
+
+[lints]
+workspace = true

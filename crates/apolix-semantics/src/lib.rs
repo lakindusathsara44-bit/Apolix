@@ -1,10 +1,10 @@
-mod core;
-pub use core::{CoreFunctionSignature, CoreSemanticModel, analyze_core};
-
 //! Static semantic analysis for Apolix.
 //!
 //! This pass checks lexical scope, declarations, function calls, return values,
 //! and the types of expressions. It deliberately does not execute programs.
+
+mod core;
+pub use core::{analyze_core, CoreFunctionSignature, CoreSemanticModel};
 
 use apolix_ast::{
     BinaryOperator as B, Expression as E, Program, Statement as S, TypeName as T,

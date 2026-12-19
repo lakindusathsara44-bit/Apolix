@@ -14,6 +14,7 @@ This is a plan, not a list of completed features.
 - [ ] Freeze lexical rules and formal grammar.
 - [x] Add a separate 0.2 core-syntax AST model without breaking the v0.1 AST.
 - [x] Implement a separate 0.2 core-syntax parser API with initial conformance tests.
+- [x] Add compact Dot Syntax parsing for `.l`, `.v`, `.c`/`.e`, `.r`, and `.w`.
 - [ ] Specify primitive types and numeric semantics.
 
 ## 0.1 — Frontend

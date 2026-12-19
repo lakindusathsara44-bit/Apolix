@@ -1,0 +1,12 @@
+[package]
+name = "apolix-vm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+apolix-bytecode = { path = "../apolix-bytecode" }
+apolix-memory = { path = "../apolix-memory" }
+
+[lints]
+workspace = true

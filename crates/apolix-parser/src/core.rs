@@ -440,15 +440,26 @@ impl CoreParser {
                 let value = self.expression(0)?;
                 let end = value.span();
                 self.statement_end();
-                Some(S::Out { value, span: join(start, end) })
+                Some(S::Out {
+                    value,
+                    span: join(start, end),
+                })
             }
             "v" => {
                 let (name, _) = self.identifier("expected a variable name after '.v'")?;
-                self.expected(K::Equal, "expected '=' after variable name in '.v' declaration");
+                self.expected(
+                    K::Equal,
+                    "expected '=' after variable name in '.v' declaration",
+                );
                 let value = self.expression(0)?;
                 let end = value.span();
                 self.statement_end();
-                Some(S::Var { name, ty: None, value, span: join(start, end) })
+                Some(S::Var {
+                    name,
+                    ty: None,
+                    value,
+                    span: join(start, end),
+                })
             }
             "c" => {
                 let condition = self.expression(0)?;
@@ -472,22 +483,38 @@ impl CoreParser {
                     Vec::new()
                 };
                 let end = self.previous().span;
-                Some(S::When { condition, then_branch, else_branch, span: join(start, end) })
+                Some(S::When {
+                    condition,
+                    then_branch,
+                    else_branch,
+                    span: join(start, end),
+                })
             }
             "r" => {
                 let count = self.expression(0)?;
                 self.separators();
                 let (body, end) = self.block_with_span(".r repeat");
-                Some(S::Loop { count, body, span: join(start, end) })
+                Some(S::Loop {
+                    count,
+                    body,
+                    span: join(start, end),
+                })
             }
             "w" => {
                 let condition = self.expression(0)?;
                 self.separators();
                 let (body, end) = self.block_with_span(".w while");
-                Some(S::While { condition, body, span: join(start, end) })
+                Some(S::While {
+                    condition,
+                    body,
+                    span: join(start, end),
+                })
             }
             _ => {
-                self.error(command_span, format!("unknown Dot Syntax command '.{command}'"));
+                self.error(
+                    command_span,
+                    format!("unknown Dot Syntax command '.{command}'"),
+                );
                 None
             }
         }

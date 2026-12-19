@@ -1,59 +1,42 @@
 # Apolix Syntax Notes
 
-**Status:** provisional; not a frozen grammar. See [LEXICAL_SPEC.md](LEXICAL_SPEC.md) for the implemented lexer draft.
+**Status:** provisional parser v0.1 grammar; not a frozen language specification. See [LEXICAL_SPEC.md](LEXICAL_SPEC.md).
 
-## Program shape
-
+## Program
+A source file has one project header and one body:
 ```apxl
 project "ProgramName"
-
 begin
     display "Hello"
 finish
 ```
 
-## Declarations
+## Statements
+- `define name as type = expression` (initializer is optional).
+- `change name to expression`.
+- `display expression`.
+- `give expression` (or bare `give`).
+- `when expression then ... [otherwise ...] endwhen`.
+- `repeat expression times ... endrepeat`.
+- `while expression do ... endwhile`.
+- `function name(parameter as type, ...) produces type ... endfunction`.
 
-```apxl
-define title as text = "Apolix"
-define retries as integer = 3
-change retries to retries + 1
-```
+Statements are separated by newlines. Block terminators are standalone keywords. The parser currently accepts primitive type names (`text`, `integer`, `decimal`, `boolean`, `byte`, `unit`) and user-defined identifier names as provisional types.
 
-## Conditional
+## Expressions
+Literals: integers, decimals, strings, `true`, `false`, and `null`. Names, parenthesized expressions, unary `+`, `-`, `not`, and function calls are supported.
 
-```apxl
-when retries > 0 then
-    display "Retry available"
-otherwise
-    display "Finished"
-endwhen
-```
+Operator precedence, highest to lowest:
+1. Function call
+2. Unary `+`, `-`, `not`
+3. `*`, `/`, `%`
+4. `+`, `-`
+5. `<`, `<=`, `>`, `>=`
+6. `==`, `!=`
+7. `and`
+8. `or`
 
-## Repetition
+Operators at the same binary precedence level are left-associative. Assignment, indexing, member access, collections, and lambdas are not part of parser v0.1.
 
-```apxl
-repeat 3 times
-    display "Apolix"
-endrepeat
-```
-
-## Function
-
-```apxl
-function multiply(a as integer, b as integer) produces integer
-    give a * b
-endfunction
-```
-
-## Current lexical conventions
-
-- Keywords are lowercase and case-sensitive.
-- Identifiers use ASCII letters, digits, and underscores; they cannot start with a digit.
-- Strings use double quotes. Supported escapes are `\\\"`, `\\\\`, `\\n`, `\\r`, `\\t`, and `\\0`.
-- A `#` begins a line comment.
-- Newlines are preserved as tokens for the parser.
-- Operators currently recognized: `+ - * / % = == ! != < <= > >=`.
-- Numeric literals support decimal integers and fractional decimals with optional digit separators.
-
-The lexer recognizes tokens only. Operator precedence, expression grammar, statement termination, and block rules belong to the parser specification and remain to be finalized.
+## Scope and limitations
+The parser builds an AST and reports lexical or syntax errors. It does not resolve names, validate types, execute code, or guarantee semantic correctness. Error recovery is best-effort; malformed nested blocks may produce follow-on diagnostics. The grammar remains provisional and will evolve with tests and language design.

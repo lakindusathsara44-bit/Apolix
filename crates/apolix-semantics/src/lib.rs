@@ -480,7 +480,10 @@ mod tests {
         let e = check("project \"P\"\nbegin\nwhen 42 then\ndisplay 1 + true\nendwhen\nfinish")
             .unwrap_err();
         assert!(e.iter().any(|x| x.message.contains("when condition")));
-        assert!(e.iter().any(|x| x.message.contains("two numbers or two text values")));
+        assert!(
+            e.iter()
+                .any(|x| x.message.contains("two numbers or two text values"))
+        );
     }
     #[test]
     fn validates_function_arguments_and_returns() {

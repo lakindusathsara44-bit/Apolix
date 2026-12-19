@@ -5,7 +5,12 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-apolix-types = { path = "../apolix-types" }
+apolix-ast = { path = "../apolix-ast" }
+apolix-lexer = { path = "../apolix-lexer" }
+apolix-semantics = { path = "../apolix-semantics" }
+
+[dev-dependencies]
+apolix-parser = { path = "../apolix-parser" }
 
 [lints]
 workspace = true

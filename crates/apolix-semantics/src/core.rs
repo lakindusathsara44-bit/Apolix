@@ -261,7 +261,9 @@ impl CoreAnalyzer {
                 }
                 self.pop_scope();
             }
-            S::While { condition, body, .. } => {
+            S::While {
+                condition, body, ..
+            } => {
                 if let Some(actual) = self.expression(condition) {
                     self.compatible(&T::Bool, &actual, condition.span(), "while condition");
                 }

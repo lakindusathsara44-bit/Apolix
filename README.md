@@ -2,7 +2,7 @@
 
 **Apolix** is an independent, general-purpose programming language designed around readable original syntax, static typing, functional and imperative programming, automatic memory management, and multiple execution modes.
 
-> **Current status:** foundation scaffold. This repository contains the initial Rust workspace and design documents. The lexer, parser, interpreter, bytecode VM, garbage collector, and LLVM backend are planned components—not implemented features yet.
+> **Current status:** early frontend implementation. The lexer, initial AST, parser v0.1, and semantic analyzer v0.1 have source code and unit tests. The compiler pipeline, interpreter, bytecode VM, garbage collector, and LLVM backend are not yet complete. CI must validate the latest commits before these components are considered verified.
 
 ## Project decisions
 
@@ -42,11 +42,15 @@
 - [Compiler Architecture](docs/ARCHITECTURE.md)
 - [Memory Model](docs/MEMORY_MODEL.md)
 - [Development Roadmap](docs/ROADMAP.md)
+- [Apolix Web Design Proposal](docs/WEB_DESIGN.md)
 
 ## Development status
 
-- Lexer v0.1: initial tokenizer, token spans, lexical errors, and unit tests are implemented.
-- Parser, type checker, interpreter, bytecode VM, garbage collector, and LLVM backend are not implemented yet.
+- Lexer v0.1: implemented with token spans, lexical diagnostics, and unit tests.
+- Parser v0.1: initial AST and parser implementation with unit tests.
+- Semantic Analyzer v0.1: initial scope, name, function, and static type checks with unit tests.
+- Apolix Web: design proposal only; no Web DSL parser or HTML/CSS generator exists yet.
+- Interpreter, bytecode VM, garbage collector, and LLVM backend remain unimplemented.
 
 See [ROADMAP.md](docs/ROADMAP.md). Do not rely on the current scaffold as an executable compiler yet.
 

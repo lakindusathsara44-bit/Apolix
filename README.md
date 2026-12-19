@@ -26,6 +26,7 @@
 4. A well-defined runtime and safe resource lifecycle.
 5. Cross-platform implementation, validated by CI as targets are added.
 6. Clear diagnostics, documentation, tests, and compatibility rules.
+7. Beginner-first learning with progressive access to advanced capabilities; see [Learning Principles](docs/LEARNING_PRINCIPLES.md).
 
 ## Repository layout
 
@@ -41,6 +42,7 @@
 - [Type System](docs/TYPE_SYSTEM.md)
 - [Compiler Architecture](docs/ARCHITECTURE.md)
 - [Memory Model](docs/MEMORY_MODEL.md)
+- [Learning and Language Design Principles](docs/LEARNING_PRINCIPLES.md)
 - [Development Roadmap](docs/ROADMAP.md)
 - [Apolix Web Design Proposal](docs/WEB_DESIGN.md)
 

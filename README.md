@@ -2,7 +2,7 @@
 
 **Apolix** is an independent, general-purpose programming language designed around readable original syntax, static typing, functional and imperative programming, automatic memory management, and multiple execution modes.
 
-> **Current status:** early frontend implementation. The lexer, initial AST, parser v0.1, and semantic analyzer v0.1 have source code and unit tests. Parser 0.2 now has a compact Dot Syntax parser path as well as the full block syntax. The compiler pipeline, interpreter, bytecode VM, garbage collector, and LLVM backend are not yet complete.
+> **Current status:** early frontend implementation. Parser 0.2 accepts Full Syntax and compact Dot Syntax; the initial core semantic analyzer checks scopes, mutability, inferred types, expressions, function calls, and returns. The compiler pipeline, interpreter, bytecode VM, garbage collector, and LLVM backend are not yet complete.
 
 ## Project decisions
 
@@ -54,7 +54,8 @@
 - Lexer: v0.1 implementation plus initial 0.2 core tokens.
 - Parser v0.1: legacy grammar remains available through `parse`.
 - Parser 0.2: `parse_core` supports the full block syntax and compact Dot Syntax; focused tests cover both.
-- Semantic Analyzer v0.1: initial scope, name, function, and static type checks for the legacy AST.
+- Semantic Analyzer v0.1: legacy AST checks remain available through `analyze`.
+- Semantic Analyzer 0.2: `analyze_core` checks the new AST, including Dot Syntax, with initial scope, mutability, inference, expression, function, and return checks.
 - Apolix Web: design proposal only; no Web DSL parser or HTML/CSS generator exists yet.
 - Interpreter, bytecode VM, garbage collector, and LLVM backend remain unimplemented.
 

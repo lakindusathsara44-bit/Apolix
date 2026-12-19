@@ -13,7 +13,7 @@ This is a plan, not a list of completed features.
 - [x] Select hybrid GC and deterministic resource ownership direction.
 - [ ] Freeze lexical rules and formal grammar.
 - [x] Add a separate 0.2 core-syntax AST model without breaking the v0.1 AST.
-- [ ] Implement the 0.2 core-syntax parser and parser conformance tests.
+- [x] Implement a separate 0.2 core-syntax parser API with initial conformance tests.
 - [ ] Specify primitive types and numeric semantics.
 
 ## 0.1 — Frontend

@@ -71,10 +71,12 @@ impl Analyzer {
     fn push_scope(&mut self) { self.scopes.push(HashMap::new()); }
     fn pop_scope(&mut self) { if self.scopes.len() > 1 { self.scopes.pop(); } }
     fn declare(&mut self, name: &str, ty: T, span: Span, mutable: bool) {
-        let scope = self.scopes.last_mut().expect("global scope always exists");
-        if scope.contains_key(name) {
+        if self.scopes.last().expect("global scope always exists").contains_key(name) {
             self.error(span, format!("'{name}' is already declared in this scope"));
-        } else { scope.insert(name.to_owned(), Variable { ty, mutable }); }
+        } else {
+            self.scopes.last_mut().expect("global scope always exists")
+                .insert(name.to_owned(), Variable { ty, mutable });
+        }
     }
     fn lookup(&self, name: &str) -> Option<&Variable> {
         self.scopes.iter().rev().find_map(|scope| scope.get(name))
@@ -82,6 +84,7 @@ impl Analyzer {
     fn statement(&mut self, statement: &S) {
         match statement {
             S::Define { name, ty, value, span } => {
+                self.validate_type(ty, *span);
                 if let Some(value) = value {
                     if let Some(actual) = self.expression(value) {
                         self.require_compatible(ty, &actual, value.span(), "initializer");
@@ -121,18 +124,22 @@ impl Analyzer {
             }
             S::While { condition, body, .. } => {
                 if let Some(actual)=self.expression(condition) { self.require_compatible(&T::Boolean,&actual,condition.span(),"while condition"); }
-                self.loop_depth+=1; self.push_scope(); for s in body { self.statement(s); } self.pop_scope(); self.loop_depth-=1;
+                self.push_scope(); for s in body { self.statement(s); } self.pop_scope();
             }
             S::Function { name, parameters, return_type, body, span } => {
                 self.push_scope();
                 let previous = self.current_return.replace(return_type.clone());
+                self.validate_type(return_type, *span);
                 for parameter in parameters {
+                    self.validate_type(&parameter.ty, parameter.span);
                     self.declare(&parameter.name,parameter.ty.clone(),parameter.span,true);
                 }
                 for s in body { self.statement(s); }
+                if *return_type != T::Unit && !block_guarantees_return(body) {
+                    self.error(*span, format!("function '{name}' may finish without returning a value"));
+                }
                 self.current_return=previous;
                 self.pop_scope();
-                let _ = (name, span);
             }
         }
     }
@@ -142,7 +149,10 @@ impl Analyzer {
             E::Decimal(_,_) => Some(T::Decimal),
             E::Text(_,_) => Some(T::Text),
             E::Boolean(_,_) => Some(T::Boolean),
-            E::Null(_) => None,
+            E::Null(span) => {
+                self.error(*span, "'null' is not supported until nullable types are defined");
+                None
+            },
             E::Identifier(name,span) => match self.lookup(name) {
                 Some(v)=>Some(v.ty.clone()),
                 None=>{self.error(*span,format!("undefined variable '{name}'"));None}
@@ -197,11 +207,33 @@ impl Analyzer {
             }
         }
     }
+    fn validate_type(&mut self, ty: &T, span: Span) {
+        if let T::Named(name) = ty {
+            self.error(span, format!("unknown type '{name}'; user-defined types are not available yet"));
+        }
+    }
     fn require_compatible(&mut self,expected:&T,actual:&T,span:Span,context:&str){
         if expected!=actual {self.error(span,format!("{context} has type {actual:?}; expected {expected:?}"));}
     }
 }
-fn is_numeric(ty:&T)->bool{matches!(ty,T::Integer|T::Decimal)}
+fn is_numeric(ty:&T)->bool{matches!(ty,T::Integer|T::Decimal|T::Byte)}
+
+fn block_guarantees_return(statements: &[S]) -> bool {
+    statements.iter().any(statement_guarantees_return)
+}
+
+fn statement_guarantees_return(statement: &S) -> bool {
+    match statement {
+        S::Give { .. } => true,
+        S::When { then_branch, otherwise_branch, .. } => {
+            !otherwise_branch.is_empty()
+                && block_guarantees_return(then_branch)
+                && block_guarantees_return(otherwise_branch)
+        }
+        // A loop may execute zero times, so it cannot guarantee a return.
+        _ => false,
+    }
+}
 
 #[cfg(test)]
 mod tests{
@@ -228,6 +260,20 @@ mod tests{
   assert!(check(source).is_ok());
   let bad="project \"P\"\nbegin\nfunction twice(x as integer) produces integer\ngive \"wrong\"\nendfunction\nfinish";
   assert!(check(bad).is_err());
+ }
+ #[test]fn rejects_null_until_nullable_types_exist(){
+  let errors=check("project \"P\"\nbegin\ndefine value as text = null\nfinish").unwrap_err();
+  assert!(errors.iter().any(|error|error.message.contains("nullable types")));
+ }
+ #[test]fn requires_non_unit_functions_to_return_on_every_path(){
+  let missing="project \"P\"\nbegin\nfunction f(flag as boolean) produces integer\nwhen flag then\ngive 1\nendwhen\nendfunction\nfinish";
+  assert!(check(missing).unwrap_err().iter().any(|error|error.message.contains("may finish without returning")));
+  let complete="project \"P\"\nbegin\nfunction f(flag as boolean) produces integer\nwhen flag then\ngive 1\notherwise\ngive 2\nendwhen\nendfunction\nfinish";
+  assert!(check(complete).is_ok());
+ }
+ #[test]fn rejects_unknown_named_types(){
+  let errors=check("project \"P\"\nbegin\ndefine value as Widget\nfinish").unwrap_err();
+  assert!(errors.iter().any(|error|error.message.contains("unknown type 'Widget'")));
  }
  #[test]fn reports_unknown_function_and_wrong_argument_count(){
   assert!(check("project \"P\"\nbegin\ndisplay missing(1)\nfinish").is_err());

@@ -22,7 +22,7 @@ This is a plan, not a list of completed features.
 - [ ] Syntax diagnostics.
 - [ ] Name resolution.
 - [ ] Static type checker.
-- [ ] Frontend tests.
+- [x] Lexer unit tests added; parser and semantic tests remain pending.
 
 ## 0.2 — Execution
 - [ ] Typed IR.

@@ -722,6 +722,45 @@ mod tests {
     }
 
     #[test]
+    fn parses_single_line_dot_hello_world() {
+        let program = parse_core(r#".l "Hello world""#).unwrap();
+        assert_eq!(program.name, "DotProgram");
+        assert_eq!(program.main.len(), 1);
+        assert!(matches!(program.main[0], S::Out { .. }));
+    }
+
+    #[test]
+    fn parses_dot_declarations_conditions_and_loops() {
+        let source = r#"
+            .v score = 0
+            .w score < 3 {
+                .l score
+                score <- score + 1
+            }
+            .c score == 3 {
+                .l "Done"
+            }
+            .e {
+                .l "Not done"
+            }
+            .r 2 {
+                .l "Again"
+            }
+        "#;
+        let program = parse_core(source).unwrap();
+        assert_eq!(program.main.len(), 4);
+        assert!(matches!(program.main[0], S::Var { .. }));
+        assert!(matches!(program.main[1], S::While { .. }));
+        assert!(matches!(program.main[2], S::When { .. }));
+        assert!(matches!(program.main[3], S::Loop { .. }));
+    }
+
+    #[test]
+    fn rejects_unknown_dot_commands() {
+        assert!(parse_core(".z \"unknown\"").is_err());
+    }
+
+    #[test]
     fn reports_unclosed_blocks() {
         assert!(parse_core(r#"apolix "P" { main { out("x"); }"#).is_err());
     }

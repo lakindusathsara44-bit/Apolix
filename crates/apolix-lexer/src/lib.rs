@@ -19,8 +19,22 @@ pub struct Span {
 }
 
 impl Span {
-    fn new(start: usize, end: usize, line: usize, column: usize, end_line: usize, end_column: usize) -> Self {
-        Self { start, end, line, column, end_line, end_column }
+    fn new(
+        start: usize,
+        end: usize,
+        line: usize,
+        column: usize,
+        end_line: usize,
+        end_column: usize,
+    ) -> Self {
+        Self {
+            start,
+            end,
+            line,
+            column,
+            end_line,
+            end_column,
+        }
     }
 }
 
@@ -128,33 +142,77 @@ impl TokenKind {
             Self::Integer(_) => "integer literal",
             Self::Decimal(_) => "decimal literal",
             Self::String(_) => "string literal",
-            Self::Project => "project", Self::Begin => "begin", Self::Finish => "finish",
-            Self::Define => "define", Self::Change => "change", Self::As => "as", Self::To => "to",
-            Self::Constant => "constant", Self::Produces => "produces", Self::Give => "give",
+            Self::Project => "project",
+            Self::Begin => "begin",
+            Self::Finish => "finish",
+            Self::Define => "define",
+            Self::Change => "change",
+            Self::As => "as",
+            Self::To => "to",
+            Self::Constant => "constant",
+            Self::Produces => "produces",
+            Self::Give => "give",
             Self::Display => "display",
-            Self::TypeText => "text", Self::TypeInteger => "integer",
-            Self::TypeDecimal => "decimal", Self::TypeBoolean => "boolean",
-            Self::TypeByte => "byte", Self::TypeUnit => "unit",
-            Self::True => "true", Self::False => "false", Self::Null => "null",
-            Self::When => "when", Self::Then => "then", Self::Otherwise => "otherwise",
-            Self::EndWhen => "endwhen", Self::Repeat => "repeat", Self::Times => "times",
-            Self::EndRepeat => "endrepeat", Self::While => "while", Self::Do => "do",
-            Self::EndWhile => "endwhile", Self::Function => "function",
-            Self::EndFunction => "endfunction", Self::Structure => "structure",
-            Self::Field => "field", Self::EndStructure => "endstructure",
-            Self::Class => "class", Self::EndClass => "endclass",
-            Self::Attempt => "attempt", Self::Recover => "recover", Self::Error => "error",
-            Self::EndAttempt => "endattempt", Self::Allow => "allow",
-            Self::Verify => "verify", Self::Require => "require",
-            Self::And => "and", Self::Or => "or", Self::Not => "not",
-            Self::Plus => "+", Self::Minus => "-", Self::Star => "*",
-            Self::Slash => "/", Self::Percent => "%", Self::Equal => "=",
-            Self::EqualEqual => "==", Self::Bang => "!", Self::BangEqual => "!=",
-            Self::Less => "<", Self::LessEqual => "<=", Self::Greater => ">",
-            Self::GreaterEqual => ">=", Self::LeftParen => "(", Self::RightParen => ")",
-            Self::LeftBracket => "[", Self::RightBracket => "]",
-            Self::LeftBrace => "{", Self::RightBrace => "}", Self::Comma => ",",
-            Self::Colon => ":", Self::Dot => ".", Self::Newline => "newline", Self::Eof => "end of file",
+            Self::TypeText => "text",
+            Self::TypeInteger => "integer",
+            Self::TypeDecimal => "decimal",
+            Self::TypeBoolean => "boolean",
+            Self::TypeByte => "byte",
+            Self::TypeUnit => "unit",
+            Self::True => "true",
+            Self::False => "false",
+            Self::Null => "null",
+            Self::When => "when",
+            Self::Then => "then",
+            Self::Otherwise => "otherwise",
+            Self::EndWhen => "endwhen",
+            Self::Repeat => "repeat",
+            Self::Times => "times",
+            Self::EndRepeat => "endrepeat",
+            Self::While => "while",
+            Self::Do => "do",
+            Self::EndWhile => "endwhile",
+            Self::Function => "function",
+            Self::EndFunction => "endfunction",
+            Self::Structure => "structure",
+            Self::Field => "field",
+            Self::EndStructure => "endstructure",
+            Self::Class => "class",
+            Self::EndClass => "endclass",
+            Self::Attempt => "attempt",
+            Self::Recover => "recover",
+            Self::Error => "error",
+            Self::EndAttempt => "endattempt",
+            Self::Allow => "allow",
+            Self::Verify => "verify",
+            Self::Require => "require",
+            Self::And => "and",
+            Self::Or => "or",
+            Self::Not => "not",
+            Self::Plus => "+",
+            Self::Minus => "-",
+            Self::Star => "*",
+            Self::Slash => "/",
+            Self::Percent => "%",
+            Self::Equal => "=",
+            Self::EqualEqual => "==",
+            Self::Bang => "!",
+            Self::BangEqual => "!=",
+            Self::Less => "<",
+            Self::LessEqual => "<=",
+            Self::Greater => ">",
+            Self::GreaterEqual => ">=",
+            Self::LeftParen => "(",
+            Self::RightParen => ")",
+            Self::LeftBracket => "[",
+            Self::RightBracket => "]",
+            Self::LeftBrace => "{",
+            Self::RightBrace => "}",
+            Self::Comma => ",",
+            Self::Colon => ":",
+            Self::Dot => ".",
+            Self::Newline => "newline",
+            Self::Eof => "end of file",
         }
     }
 }
@@ -173,7 +231,11 @@ pub struct LexError {
 
 impl fmt::Display for LexError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}:{}: {}", self.span.line, self.span.column, self.message)
+        write!(
+            f,
+            "{}:{}: {}",
+            self.span.line, self.span.column, self.message
+        )
     }
 }
 
@@ -195,13 +257,22 @@ struct Scanner<'a> {
 
 impl<'a> Scanner<'a> {
     fn new(source: &'a str) -> Self {
-        Self { source, offset: 0, line: 1, column: 1, tokens: Vec::new(), errors: Vec::new() }
+        Self {
+            source,
+            offset: 0,
+            line: 1,
+            column: 1,
+            tokens: Vec::new(),
+            errors: Vec::new(),
+        }
     }
 
     fn scan(mut self) -> Result<Vec<Token>, Vec<LexError>> {
         while let Some(ch) = self.peek() {
             match ch {
-                ' ' | '\t' | '\r' => { self.bump(); }
+                ' ' | '\t' | '\r' => {
+                    self.bump();
+                }
                 '\n' => self.newline(),
                 '#' => self.line_comment(),
                 '"' => self.string(),
@@ -229,10 +300,24 @@ impl<'a> Scanner<'a> {
             }
         }
 
-        let span = Span::new(self.offset, self.offset, self.line, self.column, self.line, self.column);
-        self.tokens.push(Token { kind: TokenKind::Eof, span });
+        let span = Span::new(
+            self.offset,
+            self.offset,
+            self.line,
+            self.column,
+            self.line,
+            self.column,
+        );
+        self.tokens.push(Token {
+            kind: TokenKind::Eof,
+            span,
+        });
 
-        if self.errors.is_empty() { Ok(self.tokens) } else { Err(self.errors) }
+        if self.errors.is_empty() {
+            Ok(self.tokens)
+        } else {
+            Err(self.errors)
+        }
     }
 
     fn peek(&self) -> Option<char> {
@@ -302,7 +387,9 @@ impl<'a> Scanner<'a> {
 
     fn line_comment(&mut self) {
         while let Some(ch) = self.peek() {
-            if ch == '\n' { break; }
+            if ch == '\n' {
+                break;
+            }
             self.bump();
         }
     }
@@ -314,12 +401,18 @@ impl<'a> Scanner<'a> {
             self.bump();
         }
         let text = &self.source[start.0..self.offset];
-        self.emit(keyword(text).unwrap_or_else(|| TokenKind::Identifier(text.to_owned())), start);
+        self.emit(
+            keyword(text).unwrap_or_else(|| TokenKind::Identifier(text.to_owned())),
+            start,
+        );
     }
 
     fn number(&mut self) {
         let start = self.mark();
-        while self.peek().is_some_and(|ch| ch.is_ascii_digit() || ch == '_') {
+        while self
+            .peek()
+            .is_some_and(|ch| ch.is_ascii_digit() || ch == '_')
+        {
             self.bump();
         }
 
@@ -329,7 +422,10 @@ impl<'a> Scanner<'a> {
                 Some(ch) if ch.is_ascii_digit() => {
                     is_decimal = true;
                     self.bump();
-                    while self.peek().is_some_and(|ch| ch.is_ascii_digit() || ch == '_') {
+                    while self
+                        .peek()
+                        .is_some_and(|ch| ch.is_ascii_digit() || ch == '_')
+                    {
                         self.bump();
                     }
                 }
@@ -338,7 +434,10 @@ impl<'a> Scanner<'a> {
                 // the malformed numeric run so it produces one useful error.
                 Some('_') => {
                     self.bump();
-                    while self.peek().is_some_and(|ch| ch.is_ascii_digit() || ch == '_') {
+                    while self
+                        .peek()
+                        .is_some_and(|ch| ch.is_ascii_digit() || ch == '_')
+                    {
                         self.bump();
                     }
                     self.error("numeric separators must appear between digits", start);
@@ -416,12 +515,11 @@ impl<'a> Scanner<'a> {
 fn valid_numeric_separators(raw: &str) -> bool {
     let bytes = raw.as_bytes();
     bytes.iter().enumerate().all(|(index, byte)| {
-        *byte != b'_' || (
-            index > 0
+        *byte != b'_'
+            || (index > 0
                 && index + 1 < bytes.len()
                 && bytes[index - 1].is_ascii_digit()
-                && bytes[index + 1].is_ascii_digit()
-        )
+                && bytes[index + 1].is_ascii_digit())
     })
 }
 
@@ -435,28 +533,53 @@ fn is_identifier_continue(ch: char) -> bool {
 
 fn keyword(text: &str) -> Option<TokenKind> {
     Some(match text {
-        "project" => TokenKind::Project, "begin" => TokenKind::Begin,
-        "finish" => TokenKind::Finish, "define" => TokenKind::Define,
-        "change" => TokenKind::Change, "as" => TokenKind::As, "to" => TokenKind::To,
-        "constant" => TokenKind::Constant, "produces" => TokenKind::Produces,
-        "give" => TokenKind::Give, "display" => TokenKind::Display,
-        "text" => TokenKind::TypeText, "integer" => TokenKind::TypeInteger,
-        "decimal" => TokenKind::TypeDecimal, "boolean" => TokenKind::TypeBoolean,
-        "byte" => TokenKind::TypeByte, "unit" => TokenKind::TypeUnit,
-        "true" => TokenKind::True, "false" => TokenKind::False, "null" => TokenKind::Null,
-        "when" => TokenKind::When, "then" => TokenKind::Then,
-        "otherwise" => TokenKind::Otherwise, "endwhen" => TokenKind::EndWhen,
-        "repeat" => TokenKind::Repeat, "times" => TokenKind::Times,
-        "endrepeat" => TokenKind::EndRepeat, "while" => TokenKind::While,
-        "do" => TokenKind::Do, "endwhile" => TokenKind::EndWhile,
-        "function" => TokenKind::Function, "endfunction" => TokenKind::EndFunction,
-        "structure" => TokenKind::Structure, "field" => TokenKind::Field,
-        "endstructure" => TokenKind::EndStructure, "class" => TokenKind::Class,
-        "endclass" => TokenKind::EndClass, "attempt" => TokenKind::Attempt,
-        "recover" => TokenKind::Recover, "error" => TokenKind::Error,
-        "endattempt" => TokenKind::EndAttempt, "allow" => TokenKind::Allow,
-        "verify" => TokenKind::Verify, "require" => TokenKind::Require,
-        "and" => TokenKind::And, "or" => TokenKind::Or, "not" => TokenKind::Not,
+        "project" => TokenKind::Project,
+        "begin" => TokenKind::Begin,
+        "finish" => TokenKind::Finish,
+        "define" => TokenKind::Define,
+        "change" => TokenKind::Change,
+        "as" => TokenKind::As,
+        "to" => TokenKind::To,
+        "constant" => TokenKind::Constant,
+        "produces" => TokenKind::Produces,
+        "give" => TokenKind::Give,
+        "display" => TokenKind::Display,
+        "text" => TokenKind::TypeText,
+        "integer" => TokenKind::TypeInteger,
+        "decimal" => TokenKind::TypeDecimal,
+        "boolean" => TokenKind::TypeBoolean,
+        "byte" => TokenKind::TypeByte,
+        "unit" => TokenKind::TypeUnit,
+        "true" => TokenKind::True,
+        "false" => TokenKind::False,
+        "null" => TokenKind::Null,
+        "when" => TokenKind::When,
+        "then" => TokenKind::Then,
+        "otherwise" => TokenKind::Otherwise,
+        "endwhen" => TokenKind::EndWhen,
+        "repeat" => TokenKind::Repeat,
+        "times" => TokenKind::Times,
+        "endrepeat" => TokenKind::EndRepeat,
+        "while" => TokenKind::While,
+        "do" => TokenKind::Do,
+        "endwhile" => TokenKind::EndWhile,
+        "function" => TokenKind::Function,
+        "endfunction" => TokenKind::EndFunction,
+        "structure" => TokenKind::Structure,
+        "field" => TokenKind::Field,
+        "endstructure" => TokenKind::EndStructure,
+        "class" => TokenKind::Class,
+        "endclass" => TokenKind::EndClass,
+        "attempt" => TokenKind::Attempt,
+        "recover" => TokenKind::Recover,
+        "error" => TokenKind::Error,
+        "endattempt" => TokenKind::EndAttempt,
+        "allow" => TokenKind::Allow,
+        "verify" => TokenKind::Verify,
+        "require" => TokenKind::Require,
+        "and" => TokenKind::And,
+        "or" => TokenKind::Or,
+        "not" => TokenKind::Not,
         _ => return None,
     })
 }
@@ -466,59 +589,108 @@ mod tests {
     use super::*;
 
     fn kinds(source: &str) -> Vec<TokenKind> {
-        lex(source).expect("source should lex").into_iter().map(|token| token.kind).collect()
+        lex(source)
+            .expect("source should lex")
+            .into_iter()
+            .map(|token| token.kind)
+            .collect()
     }
 
     #[test]
     fn recognizes_keywords_and_identifiers() {
-        assert_eq!(kinds("project begin finish define display"), vec![
-            TokenKind::Project, TokenKind::Begin, TokenKind::Finish,
-            TokenKind::Define, TokenKind::Display, TokenKind::Eof,
-        ]);
-        assert_eq!(kinds("project_name _value value2"), vec![
-            TokenKind::Identifier("project_name".into()),
-            TokenKind::Identifier("_value".into()),
-            TokenKind::Identifier("value2".into()),
-            TokenKind::Eof,
-        ]);
+        assert_eq!(
+            kinds("project begin finish define display"),
+            vec![
+                TokenKind::Project,
+                TokenKind::Begin,
+                TokenKind::Finish,
+                TokenKind::Define,
+                TokenKind::Display,
+                TokenKind::Eof,
+            ]
+        );
+        assert_eq!(
+            kinds("project_name _value value2"),
+            vec![
+                TokenKind::Identifier("project_name".into()),
+                TokenKind::Identifier("_value".into()),
+                TokenKind::Identifier("value2".into()),
+                TokenKind::Eof,
+            ]
+        );
     }
 
     #[test]
     fn scans_numbers_and_separators() {
-        assert_eq!(kinds("12 1_000 3.14 0.5"), vec![
-            TokenKind::Integer("12".into()),
-            TokenKind::Integer("1000".into()),
-            TokenKind::Decimal("3.14".into()),
-            TokenKind::Decimal("0.5".into()),
-            TokenKind::Eof,
-        ]);
+        assert_eq!(
+            kinds("12 1_000 3.14 0.5"),
+            vec![
+                TokenKind::Integer("12".into()),
+                TokenKind::Integer("1000".into()),
+                TokenKind::Decimal("3.14".into()),
+                TokenKind::Decimal("0.5".into()),
+                TokenKind::Eof,
+            ]
+        );
     }
 
     #[test]
     fn scans_operators_and_delimiters() {
-        assert_eq!(kinds("= == ! != < <= > >= + - * / % ( ) [ ] { } , : ."), vec![
-            TokenKind::Equal, TokenKind::EqualEqual, TokenKind::Bang, TokenKind::BangEqual,
-            TokenKind::Less, TokenKind::LessEqual, TokenKind::Greater, TokenKind::GreaterEqual,
-            TokenKind::Plus, TokenKind::Minus, TokenKind::Star, TokenKind::Slash, TokenKind::Percent,
-            TokenKind::LeftParen, TokenKind::RightParen, TokenKind::LeftBracket, TokenKind::RightBracket,
-            TokenKind::LeftBrace, TokenKind::RightBrace, TokenKind::Comma, TokenKind::Colon,
-            TokenKind::Dot, TokenKind::Eof,
-        ]);
+        assert_eq!(
+            kinds("= == ! != < <= > >= + - * / % ( ) [ ] { } , : ."),
+            vec![
+                TokenKind::Equal,
+                TokenKind::EqualEqual,
+                TokenKind::Bang,
+                TokenKind::BangEqual,
+                TokenKind::Less,
+                TokenKind::LessEqual,
+                TokenKind::Greater,
+                TokenKind::GreaterEqual,
+                TokenKind::Plus,
+                TokenKind::Minus,
+                TokenKind::Star,
+                TokenKind::Slash,
+                TokenKind::Percent,
+                TokenKind::LeftParen,
+                TokenKind::RightParen,
+                TokenKind::LeftBracket,
+                TokenKind::RightBracket,
+                TokenKind::LeftBrace,
+                TokenKind::RightBrace,
+                TokenKind::Comma,
+                TokenKind::Colon,
+                TokenKind::Dot,
+                TokenKind::Eof,
+            ]
+        );
     }
 
     #[test]
     fn decodes_string_escapes_and_unicode() {
-        assert_eq!(kinds(r#""hello\n\"Apolix\" 🌍""#), vec![
-            TokenKind::String("hello\n\"Apolix\" 🌍".into()), TokenKind::Eof,
-        ]);
+        assert_eq!(
+            kinds(r#""hello\n\"Apolix\" 🌍""#),
+            vec![
+                TokenKind::String("hello\n\"Apolix\" 🌍".into()),
+                TokenKind::Eof,
+            ]
+        );
     }
 
     #[test]
     fn preserves_newlines_and_ignores_comments() {
-        assert_eq!(kinds("begin # comment\n display 1\nfinish"), vec![
-            TokenKind::Begin, TokenKind::Newline, TokenKind::Display,
-            TokenKind::Integer("1".into()), TokenKind::Newline, TokenKind::Finish, TokenKind::Eof,
-        ]);
+        assert_eq!(
+            kinds("begin # comment\n display 1\nfinish"),
+            vec![
+                TokenKind::Begin,
+                TokenKind::Newline,
+                TokenKind::Display,
+                TokenKind::Integer("1".into()),
+                TokenKind::Newline,
+                TokenKind::Finish,
+                TokenKind::Eof,
+            ]
+        );
     }
 
     #[test]

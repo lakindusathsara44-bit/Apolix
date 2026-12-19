@@ -4,10 +4,10 @@
 //! CoreProgram nodes and does not change the meaning of existing source files.
 
 use apolix_ast::{
-    CoreBinaryOperator as B, CoreExpression as E, CoreFunction, CoreParameter,
-    CoreProgram, CoreStatement as S, CoreTypeName as T, CoreUnaryOperator as U,
+    CoreBinaryOperator as B, CoreExpression as E, CoreFunction, CoreParameter, CoreProgram,
+    CoreStatement as S, CoreTypeName as T, CoreUnaryOperator as U,
 };
-use apolix_lexer::{lex, LexError, Span, Token, TokenKind as K};
+use apolix_lexer::{LexError, Span, Token, TokenKind as K, lex};
 use std::fmt;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -18,7 +18,11 @@ pub struct CoreParseError {
 
 impl fmt::Display for CoreParseError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}:{}: {}", self.span.line, self.span.column, self.message)
+        write!(
+            f,
+            "{}:{}: {}",
+            self.span.line, self.span.column, self.message
+        )
     }
 }
 
@@ -134,7 +138,10 @@ impl CoreParser {
             self.separators();
             return;
         }
-        self.error(self.peek().span, "expected ';' or a line break after statement");
+        self.error(
+            self.peek().span,
+            "expected ';' or a line break after statement",
+        );
         while !self.check(&K::Semicolon)
             && !self.check(&K::Newline)
             && !self.check(&K::RightBrace)
@@ -181,7 +188,10 @@ impl CoreParser {
                     }
                 }
                 _ => {
-                    self.error(self.peek().span, "expected a function declaration or 'main' block");
+                    self.error(
+                        self.peek().span,
+                        "expected a function declaration or 'main' block",
+                    );
                     self.synchronize_top_level();
                 }
             }
@@ -194,7 +204,10 @@ impl CoreParser {
         let end = self.expected(K::RightBrace, "expected '}' to close the program");
         self.separators();
         if !self.check(&K::Eof) {
-            self.error(self.peek().span, "unexpected content after the program's closing '}'");
+            self.error(
+                self.peek().span,
+                "unexpected content after the program's closing '}'",
+            );
         }
         if main.is_none() {
             self.error(end, "program is missing its required 'main' block");
@@ -282,7 +295,10 @@ impl CoreParser {
     }
 
     fn block_with_span(&mut self, label: &str) -> (Vec<S>, Span) {
-        let start = self.expected(K::LeftBrace, &format!("expected '{{' to start {label} block"));
+        let start = self.expected(
+            K::LeftBrace,
+            &format!("expected '{{' to start {label} block"),
+        );
         self.separators();
         let mut statements = Vec::new();
 
@@ -298,7 +314,10 @@ impl CoreParser {
             self.separators();
         }
 
-        let end = self.expected(K::RightBrace, &format!("expected '}}' to close {label} block"));
+        let end = self.expected(
+            K::RightBrace,
+            &format!("expected '}}' to close {label} block"),
+        );
         (statements, join(start, end))
     }
 
@@ -308,19 +327,25 @@ impl CoreParser {
                 let is_mutable = self.check(&K::Var);
                 let start = self.bump().span;
                 let (name, _) = self.identifier("expected variable name")?;
-                let ty = if self.eat(&K::Colon) {
-                    self.ty()
-                } else {
-                    None
-                };
+                let ty = if self.eat(&K::Colon) { self.ty() } else { None };
                 self.expected(K::Initialize, "expected ':=' before the initial value");
                 let value = self.expression(0)?;
                 let end = value.span();
                 self.statement_end();
                 if is_mutable {
-                    Some(S::Var { name, ty, value, span: join(start, end) })
+                    Some(S::Var {
+                        name,
+                        ty,
+                        value,
+                        span: join(start, end),
+                    })
                 } else {
-                    Some(S::Let { name, ty, value, span: join(start, end) })
+                    Some(S::Let {
+                        name,
+                        ty,
+                        value,
+                        span: join(start, end),
+                    })
                 }
             }
             K::Identifier(_) => {
@@ -329,7 +354,11 @@ impl CoreParser {
                 let value = self.expression(0)?;
                 let end = value.span();
                 self.statement_end();
-                Some(S::Assign { name, value, span: join(start, end) })
+                Some(S::Assign {
+                    name,
+                    value,
+                    span: join(start, end),
+                })
             }
             K::Out => {
                 let start = self.bump().span;
@@ -337,7 +366,10 @@ impl CoreParser {
                 let value = self.expression(0)?;
                 let end = self.expected(K::RightParen, "expected ')' after output value");
                 self.statement_end();
-                Some(S::Out { value, span: join(start, end) })
+                Some(S::Out {
+                    value,
+                    span: join(start, end),
+                })
             }
             K::Return => {
                 let start = self.bump().span;
@@ -352,7 +384,10 @@ impl CoreParser {
                 };
                 let end = value.as_ref().map(E::span).unwrap_or(start);
                 self.statement_end();
-                Some(S::Return { value, span: join(start, end) })
+                Some(S::Return {
+                    value,
+                    span: join(start, end),
+                })
             }
             K::When => self.when_statement(),
             K::Loop => self.loop_statement(),
@@ -391,7 +426,11 @@ impl CoreParser {
         self.expected(K::Times, "expected 'times' after loop count");
         self.separators();
         let (body, end) = self.block_with_span("loop");
-        Some(S::Loop { count, body, span: join(start, end) })
+        Some(S::Loop {
+            count,
+            body,
+            span: join(start, end),
+        })
     }
 
     fn while_statement(&mut self) -> Option<S> {
@@ -399,7 +438,11 @@ impl CoreParser {
         let condition = self.expression(0)?;
         self.separators();
         let (body, end) = self.block_with_span("while");
-        Some(S::While { condition, body, span: join(start, end) })
+        Some(S::While {
+            condition,
+            body,
+            span: join(start, end),
+        })
     }
 
     fn expression(&mut self, minimum: u8) -> Option<E> {
@@ -557,17 +600,25 @@ mod tests {
 
     #[test]
     fn preserves_operator_precedence() {
-        let program = parse_core(
-            r#"apolix "P" { main { out(1 + 2 * 3); } }"#,
-        )
-        .unwrap();
+        let program = parse_core(r#"apolix "P" { main { out(1 + 2 * 3); } }"#).unwrap();
         let S::Out { value, .. } = &program.main[0] else {
             panic!("output statement expected");
         };
-        let E::Binary { operator: B::Add, right, .. } = value else {
+        let E::Binary {
+            operator: B::Add,
+            right,
+            ..
+        } = value
+        else {
             panic!("addition must be the root expression");
         };
-        assert!(matches!(**right, E::Binary { operator: B::Multiply, .. }));
+        assert!(matches!(
+            **right,
+            E::Binary {
+                operator: B::Multiply,
+                ..
+            }
+        ));
     }
 
     #[test]

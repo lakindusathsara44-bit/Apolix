@@ -131,6 +131,7 @@ pub enum Terminator {
     Branch { condition: ValueId, then_block: BlockId, else_block: BlockId },
     Return(Option<ValueId>),
     Halt,
+    Unreachable,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -181,7 +182,7 @@ pub fn validate(program: &IrProgram) -> Result<(), Vec<IrError>> {
             let targets: Vec<BlockId> = match block.terminator.as_ref().expect("checked") {
                 Terminator::Jump(target) => vec![*target],
                 Terminator::Branch { then_block, else_block, .. } => vec![*then_block, *else_block],
-                Terminator::Return(_) | Terminator::Halt => Vec::new(),
+                Terminator::Return(_) | Terminator::Halt | Terminator::Unreachable => Vec::new(),
             };
             for target in targets {
                 if !block_ids.contains(&target) {
@@ -443,15 +444,22 @@ impl<'a> FunctionBuilder<'a> {
         self.scopes.push(HashMap::new());
         self.lower_statements(then_branch);
         self.scopes.pop();
-        if self.current_block().terminator.is_none() { self.terminate(Terminator::Jump(join_block)); }
+        let then_reaches_join = self.current_block().terminator.is_none();
+        if then_reaches_join { self.terminate(Terminator::Jump(join_block)); }
 
         self.switch_to(else_block);
         self.scopes.push(HashMap::new());
         self.lower_statements(else_branch);
         self.scopes.pop();
-        if self.current_block().terminator.is_none() { self.terminate(Terminator::Jump(join_block)); }
+        let else_reaches_join = self.current_block().terminator.is_none();
+        if else_reaches_join { self.terminate(Terminator::Jump(join_block)); }
 
-        self.switch_to(join_block);
+        if then_reaches_join || else_reaches_join {
+            self.switch_to(join_block);
+        } else {
+            self.current_block_mut().terminator = Some(Terminator::Unreachable);
+            self.switch_to(else_block);
+        }
         let _ = span;
     }
 
@@ -572,7 +580,7 @@ impl<'a> FunctionBuilder<'a> {
                     | BinaryOperator::And | BinaryOperator::Or => IrType::Bool,
                     BinaryOperator::Add if left_type == IrType::Text => IrType::Text,
                     _ if left_type == IrType::Real || right_type == IrType::Real => IrType::Real,
-                    _ => left_type.clone(),
+                    _ => IrType::Int,
                 };
                 let result = self.emit(
                     InstructionKind::Binary { operator, left: left_value, right: right_value },

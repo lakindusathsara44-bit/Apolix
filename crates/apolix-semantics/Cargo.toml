@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 apolix-ast = { path = "../apolix-ast" }
+apolix-lexer = { path = "../apolix-lexer" }
 apolix-types = { path = "../apolix-types" }
 
 [dev-dependencies]

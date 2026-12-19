@@ -40,10 +40,10 @@ This first core AST does not yet include arrays, maps, records, user-defined typ
 
 ## Parser API
 
-The parser crate exposes `parse_core(source: &str) -> Result<CoreProgram, CoreParserError>` alongside the unchanged legacy `parse` API. The core parser handles the program wrapper, top-level functions, the required single `main` block, typed parameters, declarations, assignment, output, return, conditionals, loops, calls, and precedence-aware expressions. Syntax diagnostics retain source spans.
+The parser crate exposes `parse_core(source: &str) -> Result<CoreProgram, CoreParserError>` alongside the unchanged legacy `parse` API. The core parser handles the full program wrapper, top-level functions, the required single `main` block, typed parameters, declarations, assignment, output, return, conditionals, loops, calls, and precedence-aware expressions. It also accepts compact Dot Syntax as an implicit-main script and lowers `.l`, `.v`, `.c`/`.e`, `.r`, and `.w` into the same `CoreProgram` AST. Syntax diagnostics retain source spans.
 
 The core parser has focused unit tests for a complete sample program, precedence, missing `main`, missing statement separators, and unclosed blocks. These tests still need confirmation by a successful workspace CI run.
 
 ## Next implementation gate
 
-The semantic analyzer must be migrated to consume `CoreProgram` and enforce scopes, mutability, declaration/type inference, function signatures, return rules, and condition types. Only after that stage can the new syntax be type-checked. Bytecode and runtime integration are later milestones.
+The semantic analyzer must be migrated to consume `CoreProgram` and enforce scopes, mutability, declaration/type inference, function signatures, return rules, and condition types for both source styles. Only after that stage can the new syntax be type-checked. Bytecode and runtime integration are later milestones.

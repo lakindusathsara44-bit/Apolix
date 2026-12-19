@@ -1,6 +1,6 @@
 # Apolix Core AST 0.2
 
-**Status:** implemented data model; parser integration is the next step. This AST is not yet produced by the public parser and does not make the proposed syntax executable.
+**Status:** AST data model and a separate parser API are implemented in the repository. Semantic analysis and execution are not yet integrated.
 
 ## Migration boundary
 
@@ -38,6 +38,12 @@ Expressions include integer, real, text, and boolean literals; identifiers; unar
 
 This first core AST does not yet include arrays, maps, records, user-defined types, lambdas, member access, indexing, exceptions, async operations, or Web UI nodes. Those require separately specified grammar and semantics rather than premature placeholder nodes.
 
+## Parser API
+
+The parser crate exposes `parse_core(source: &str) -> Result<CoreProgram, CoreParserError>` alongside the unchanged legacy `parse` API. The core parser handles the program wrapper, top-level functions, the required single `main` block, typed parameters, declarations, assignment, output, return, conditionals, loops, calls, and precedence-aware expressions. Syntax diagnostics retain source spans.
+
+The core parser has focused unit tests for a complete sample program, precedence, missing `main`, missing statement separators, and unclosed blocks. These tests still need confirmation by a successful workspace CI run.
+
 ## Next implementation gate
 
-The parser must construct these nodes from the 0.2 grammar, reject malformed programs with source-located errors, and include tests for nested blocks, operator precedence, function signatures, and missing delimiters. The semantic analyzer must then be migrated before the new syntax can be type-checked.
+The semantic analyzer must be migrated to consume `CoreProgram` and enforce scopes, mutability, declaration/type inference, function signatures, return rules, and condition types. Only after that stage can the new syntax be type-checked. Bytecode and runtime integration are later milestones.

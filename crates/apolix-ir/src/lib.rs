@@ -5,11 +5,11 @@
 //! registers, explicit local slots, basic blocks, and explicit terminators.
 
 use apolix_ast::{
-    CoreBinaryOperator as AstBinary, CoreExpression, CoreFunction, CoreProgram,
+    CoreBinaryOperator as AstBinary, CoreExpression, CoreProgram,
     CoreStatement, CoreTypeName, CoreUnaryOperator as AstUnary,
 };
 use apolix_lexer::Span;
-use apolix_semantics::{CoreSemanticModel, SemanticError};
+use apolix_semantics::CoreSemanticModel;
 use std::collections::HashMap;
 use std::fmt;
 
@@ -487,7 +487,8 @@ impl<'a> FunctionBuilder<'a> {
             self.error(count.span(), "IR repeat count is not Int");
             return;
         }
-        let counter = self.add_local("__repeat_counter", IrType::Int, true, false, span);
+        let hidden_name = format!("$repeat_counter_{}", self.locals.len());
+        let counter = self.add_local(&hidden_name, IrType::Int, true, false, span);
         self.emit(InstructionKind::StoreLocal { local: counter, value: initial_count }, None, span);
 
         let condition_block = self.new_block();
@@ -526,7 +527,10 @@ impl<'a> FunctionBuilder<'a> {
     fn lower_expression(&mut self, expression: &CoreExpression) -> Option<(ValueId, IrType)> {
         match expression {
             CoreExpression::Integer(raw, span) => {
-                let value = raw.parse::<i64>().ok()?;
+                let Some(value) = raw.parse::<i64>().ok() else {
+                    self.error(*span, "integer literal is outside the supported 64-bit IR range");
+                    return None;
+                };
                 Some((self.constant(Constant::Int(value), IrType::Int, *span), IrType::Int))
             }
             CoreExpression::Real(raw, span) => {
@@ -585,12 +589,20 @@ impl<'a> FunctionBuilder<'a> {
                     self.error(*span, format!("cannot lower unresolved function '{name}'"));
                     return None;
                 };
-                let signature = self.semantic.functions.get(name)?;
+                let Some(signature) = self.semantic.functions.get(name) else {
+                    self.error(*span, format!("missing semantic signature for function '{name}'"));
+                    return None;
+                };
+                let result_type = IrType::from(&signature.return_type);
                 let mut values = Vec::with_capacity(arguments.len());
                 for argument in arguments {
-                    values.push(self.lower_expression(argument)?.0);
+                    let Some((value, argument_type)) = self.lower_expression(argument) else { return None; };
+                    if argument_type == IrType::Unit {
+                        self.error(argument.span(), "a Unit call cannot be used as an argument value");
+                        return None;
+                    }
+                    values.push(value);
                 }
-                let result_type = IrType::from(&signature.return_type);
                 let result = self.emit(
                     InstructionKind::Call { function, arguments: values },
                     (result_type != IrType::Unit).then_some(result_type.clone()),
@@ -598,7 +610,8 @@ impl<'a> FunctionBuilder<'a> {
                 );
                 if result_type == IrType::Unit {
                     // Unit calls are side effects and intentionally have no SSA result.
-                    Some((ValueId(u32::MAX), IrType::Unit))
+                    self.error(*span, "a Unit-returning call cannot be used where a value is required");
+                    None
                 } else {
                     result.map(|value| (value, result_type))
                 }
@@ -655,7 +668,7 @@ mod tests {
     fn lowers_variables_and_assignment_to_local_slots() {
         let ir = compile_ir(r#"apolix "P" { main { var score: Int := 2; score <- score + 3; out(score); } }"#);
         assert_eq!(ir.main.locals.len(), 1);
-        assert!(ir.main.blocks[0].instructions.iter().any(|item| matches!(item.kind, InstructionKind::StoreLocal { .. })));
+        assert!(ir.main.blocks[0].instructions.iter().any(|item| matches!(&item.kind, InstructionKind::StoreLocal { .. })));
     }
 
     #[test]
@@ -663,15 +676,15 @@ mod tests {
         let ir = compile_ir(r#"apolix "P" { main { let result := add(2, 3); out(result); } fn add(a: Int, b: Int) -> Int { return a + b; } }"#);
         assert_eq!(ir.functions.len(), 1);
         assert_eq!(ir.functions[0].parameters.len(), 2);
-        assert!(ir.main.blocks[0].instructions.iter().any(|item| matches!(item.kind, InstructionKind::Call { .. })));
+        assert!(ir.main.blocks[0].instructions.iter().any(|item| matches!(&item.kind, InstructionKind::Call { .. })));
     }
 
     #[test]
     fn lowers_branches_and_both_loop_forms_into_basic_blocks() {
         let ir = compile_ir(r#"apolix "P" { main { var n: Int := 2; when n > 0 { out(n); } else { out(0); } loop 2 times { out(n); } while n > 0 { n <- n - 1; } } }"#);
         assert!(ir.main.blocks.len() >= 10);
-        assert!(ir.main.blocks.iter().any(|block| matches!(block.terminator, Some(Terminator::Branch { .. }))));
-        assert!(ir.main.blocks.iter().any(|block| matches!(block.terminator, Some(Terminator::Jump(_)))));
+        assert!(ir.main.blocks.iter().any(|block| matches!(&block.terminator, Some(Terminator::Branch { .. }))));
+        assert!(ir.main.blocks.iter().any(|block| matches!(&block.terminator, Some(Terminator::Jump(_)))));
     }
 
     #[test]

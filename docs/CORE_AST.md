@@ -1,6 +1,6 @@
 # Apolix Core AST 0.2
 
-**Status:** core AST, parser API, and initial semantic analyzer API are implemented. Execution is not yet implemented.
+**Status:** core AST, parser API, initial semantic analyzer, and first typed IR lowering are implemented. Bytecode generation and execution are not yet implemented.
 
 ## Migration boundary
 
@@ -43,10 +43,14 @@ The initial analyzer supports:
 
 The old `analyze(&Program)` API remains available for the v0.1 AST.
 
+## Typed IR boundary
+
+The `apolix-ir` crate exposes `lower(&CoreProgram, &CoreSemanticModel)` and `validate(&IrProgram)`. The initial lowerer converts semantically checked expressions, local variables, named function calls, output, returns, conditionals, counted loops, and while loops into typed virtual values and explicit basic blocks. See [Typed IR 0.1](IR_SPEC.md) for the representation and validation boundary.
+
 ## Deliberate omissions
 
 This first core AST does not include arrays, maps, records, user-defined types, lambdas, member access, indexing, exceptions, async operations, or Web UI nodes. These require separately specified grammar and semantics.
 
 ## Remaining implementation gates
 
-The analyzer is an early static checker, not a complete compiler front end. Definite-return analysis is deliberately conservative; function/global namespace collision rules, richer types, diagnostics polish, and full conformance coverage remain future work. The CLI, typed IR, bytecode generation, VM, and runtime are not yet connected.
+The analyzer is an early static checker, not a complete compiler front end. Definite-return analysis is deliberately conservative; function/global namespace collision rules, richer types, diagnostics polish, and full conformance coverage remain future work. The typed IR is implemented as a separate crate but is not yet connected to the compiler pipeline, CLI, bytecode generation, VM, or runtime.

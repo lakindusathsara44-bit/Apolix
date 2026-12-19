@@ -18,9 +18,16 @@ This is a plan, not a list of completed features.
 - [x] Initial AST node model with source spans.
 - [x] Parser v0.1: project structure, declarations, assignments, display/return, conditionals, loops, functions, calls, and Pratt expressions.
 - [x] Parser unit tests for the hello program, precedence, nested blocks/functions, and malformed syntax.
-- [ ] Run CI on the latest frontend commits and review compiler diagnostics.
-- [ ] Name resolution and static type checker.
+- [ ] Run CI on the latest frontend and semantic-analysis commits and review compiler diagnostics.
+- [x] Initial name resolution and static type checker (Semantic Analyzer v0.1).
 - [ ] Freeze grammar and diagnostic format.
+
+## Future profile — Apolix Web
+- [x] Record initial Web DSL design proposal (not implemented).
+- [ ] Design Web AST and grammar.
+- [ ] Generate static HTML and CSS.
+- [ ] Add browser events and runtime.
+- [ ] Add responsive layout and accessibility validation.
 
 ## 0.2 — Execution
 - [ ] Typed IR.

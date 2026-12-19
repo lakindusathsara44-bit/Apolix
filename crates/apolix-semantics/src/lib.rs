@@ -193,7 +193,7 @@ impl Analyzer {
                         self.require_compatible(expected,&actual,arg.span(),"function argument");
                     }
                 }
-                if signature.return_type==T::Unit {None}else{Some(signature.return_type)}
+                Some(signature.return_type)
             }
         }
     }

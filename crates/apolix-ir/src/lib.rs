@@ -5,8 +5,8 @@
 //! registers, explicit local slots, basic blocks, and explicit terminators.
 
 use apolix_ast::{
-    CoreBinaryOperator as AstBinary, CoreExpression, CoreProgram,
-    CoreStatement, CoreTypeName, CoreUnaryOperator as AstUnary,
+    CoreBinaryOperator as AstBinary, CoreExpression, CoreProgram, CoreStatement, CoreTypeName,
+    CoreUnaryOperator as AstUnary,
 };
 use apolix_lexer::Span;
 use apolix_semantics::CoreSemanticModel;
@@ -100,10 +100,23 @@ pub struct Instruction {
 pub enum InstructionKind {
     Constant(Constant),
     LoadLocal(LocalId),
-    StoreLocal { local: LocalId, value: ValueId },
-    Unary { operator: UnaryOperator, operand: ValueId },
-    Binary { operator: BinaryOperator, left: ValueId, right: ValueId },
-    Call { function: FunctionId, arguments: Vec<ValueId> },
+    StoreLocal {
+        local: LocalId,
+        value: ValueId,
+    },
+    Unary {
+        operator: UnaryOperator,
+        operand: ValueId,
+    },
+    Binary {
+        operator: BinaryOperator,
+        left: ValueId,
+        right: ValueId,
+    },
+    Call {
+        function: FunctionId,
+        arguments: Vec<ValueId>,
+    },
     Output(ValueId),
 }
 
@@ -116,19 +129,37 @@ pub enum Constant {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum UnaryOperator { Positive, Negative, Not }
+pub enum UnaryOperator {
+    Positive,
+    Negative,
+    Not,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BinaryOperator {
-    Add, Subtract, Multiply, Divide, Remainder,
-    Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual,
-    And, Or,
+    Add,
+    Subtract,
+    Multiply,
+    Divide,
+    Remainder,
+    Equal,
+    NotEqual,
+    Less,
+    LessEqual,
+    Greater,
+    GreaterEqual,
+    And,
+    Or,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Terminator {
     Jump(BlockId),
-    Branch { condition: ValueId, then_block: BlockId, else_block: BlockId },
+    Branch {
+        condition: ValueId,
+        then_block: BlockId,
+        else_block: BlockId,
+    },
     Return(Option<ValueId>),
     Halt,
     Unreachable,
@@ -142,7 +173,11 @@ pub struct IrError {
 
 impl fmt::Display for IrError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}:{}: {}", self.span.line, self.span.column, self.message)
+        write!(
+            f,
+            "{}:{}: {}",
+            self.span.line, self.span.column, self.message
+        )
     }
 }
 impl std::error::Error for IrError {}
@@ -162,7 +197,11 @@ pub fn lower(
 /// Validate structural IR invariants before a backend consumes the program.
 pub fn validate(program: &IrProgram) -> Result<(), Vec<IrError>> {
     let mut errors = Vec::new();
-    for function in program.functions.iter().chain(std::iter::once(&program.main)) {
+    for function in program
+        .functions
+        .iter()
+        .chain(std::iter::once(&program.main))
+    {
         let block_ids: std::collections::HashSet<_> =
             function.blocks.iter().map(|block| block.id).collect();
         if !block_ids.contains(&function.entry) {
@@ -174,27 +213,41 @@ pub fn validate(program: &IrProgram) -> Result<(), Vec<IrError>> {
         for block in &function.blocks {
             if block.terminator.is_none() {
                 errors.push(IrError {
-                    message: format!("block {} in '{}' has no terminator", block.id.0, function.name),
+                    message: format!(
+                        "block {} in '{}' has no terminator",
+                        block.id.0, function.name
+                    ),
                     span: function.span,
                 });
                 continue;
             }
             let targets: Vec<BlockId> = match block.terminator.as_ref().expect("checked") {
                 Terminator::Jump(target) => vec![*target],
-                Terminator::Branch { then_block, else_block, .. } => vec![*then_block, *else_block],
+                Terminator::Branch {
+                    then_block,
+                    else_block,
+                    ..
+                } => vec![*then_block, *else_block],
                 Terminator::Return(_) | Terminator::Halt | Terminator::Unreachable => Vec::new(),
             };
             for target in targets {
                 if !block_ids.contains(&target) {
                     errors.push(IrError {
-                        message: format!("block {} in '{}' targets missing block {}", block.id.0, function.name, target.0),
+                        message: format!(
+                            "block {} in '{}' targets missing block {}",
+                            block.id.0, function.name, target.0
+                        ),
                         span: function.span,
                     });
                 }
             }
         }
     }
-    if errors.is_empty() { Ok(()) } else { Err(errors) }
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors)
+    }
 }
 
 struct ProgramLowerer<'a> {
@@ -209,7 +262,11 @@ impl<'a> ProgramLowerer<'a> {
         for (index, function) in program.functions.iter().enumerate() {
             function_ids.insert(function.name.clone(), FunctionId(index as u32));
         }
-        Self { semantic, function_ids, errors: Vec::new() }
+        Self {
+            semantic,
+            function_ids,
+            errors: Vec::new(),
+        }
     }
 
     fn lower_program(&mut self, program: &CoreProgram) -> Result<IrProgram, Vec<IrError>> {
@@ -242,7 +299,11 @@ impl<'a> ProgramLowerer<'a> {
         main.lower_statements(&program.main);
         main.finish_main();
         self.errors.append(&mut main.errors);
-        let ir = IrProgram { name: program.name.clone(), functions, main: main.finish() };
+        let ir = IrProgram {
+            name: program.name.clone(),
+            functions,
+            main: main.finish(),
+        };
         if !self.errors.is_empty() {
             return Err(std::mem::take(&mut self.errors));
         }
@@ -285,10 +346,23 @@ impl<'a> FunctionBuilder<'a> {
         function_ids: &'a HashMap<String, FunctionId>,
     ) -> Self {
         Self {
-            id, name, return_type: IrType::from(&return_type), span, semantic, function_ids,
-            locals: Vec::new(), parameters: Vec::new(), scopes: vec![HashMap::new()],
-            blocks: vec![BasicBlock { id: BlockId(0), instructions: Vec::new(), terminator: None }],
-            current: BlockId(0), next_value: 0, errors: Vec::new(),
+            id,
+            name,
+            return_type: IrType::from(&return_type),
+            span,
+            semantic,
+            function_ids,
+            locals: Vec::new(),
+            parameters: Vec::new(),
+            scopes: vec![HashMap::new()],
+            blocks: vec![BasicBlock {
+                id: BlockId(0),
+                instructions: Vec::new(),
+                terminator: None,
+            }],
+            current: BlockId(0),
+            next_value: 0,
+            errors: Vec::new(),
         }
     }
 
@@ -297,7 +371,10 @@ impl<'a> FunctionBuilder<'a> {
             let ty = IrType::from(&parameter.ty);
             let local = self.add_local(&parameter.name, ty.clone(), false, true, parameter.span);
             self.parameters.push(IrParameter {
-                name: parameter.name.clone(), local, ty, span: parameter.span,
+                name: parameter.name.clone(),
+                local,
+                ty,
+                span: parameter.span,
             });
         }
     }
@@ -307,7 +384,10 @@ impl<'a> FunctionBuilder<'a> {
             if self.return_type == IrType::Unit {
                 self.terminate(Terminator::Return(None));
             } else {
-                self.error(self.span, "non-Unit function reached IR lowering without a return");
+                self.error(
+                    self.span,
+                    "non-Unit function reached IR lowering without a return",
+                );
                 self.terminate(Terminator::Return(None));
             }
         }
@@ -321,9 +401,14 @@ impl<'a> FunctionBuilder<'a> {
 
     fn finish(self) -> IrFunction {
         IrFunction {
-            id: self.id, name: self.name, parameters: self.parameters,
-            return_type: self.return_type, locals: self.locals, blocks: self.blocks,
-            entry: BlockId(0), span: self.span,
+            id: self.id,
+            name: self.name,
+            parameters: self.parameters,
+            return_type: self.return_type,
+            locals: self.locals,
+            blocks: self.blocks,
+            entry: BlockId(0),
+            span: self.span,
         }
     }
 
@@ -337,11 +422,17 @@ impl<'a> FunctionBuilder<'a> {
 
     fn new_block(&mut self) -> BlockId {
         let id = BlockId(self.blocks.len() as u32);
-        self.blocks.push(BasicBlock { id, instructions: Vec::new(), terminator: None });
+        self.blocks.push(BasicBlock {
+            id,
+            instructions: Vec::new(),
+            terminator: None,
+        });
         id
     }
 
-    fn switch_to(&mut self, block: BlockId) { self.current = block; }
+    fn switch_to(&mut self, block: BlockId) {
+        self.current = block;
+    }
 
     fn terminate(&mut self, terminator: Terminator) {
         if self.current_block().terminator.is_none() {
@@ -349,7 +440,12 @@ impl<'a> FunctionBuilder<'a> {
         }
     }
 
-    fn emit(&mut self, kind: InstructionKind, result_type: Option<IrType>, span: Span) -> Option<ValueId> {
+    fn emit(
+        &mut self,
+        kind: InstructionKind,
+        result_type: Option<IrType>,
+        span: Span,
+    ) -> Option<ValueId> {
         if self.current_block().terminator.is_some() {
             return None;
         }
@@ -358,7 +454,9 @@ impl<'a> FunctionBuilder<'a> {
             self.next_value += 1;
             value
         });
-        self.current_block_mut().instructions.push(Instruction { result, kind, span });
+        self.current_block_mut()
+            .instructions
+            .push(Instruction { result, kind, span });
         result
     }
 
@@ -367,39 +465,85 @@ impl<'a> FunctionBuilder<'a> {
             .expect("constant emitted into an open block")
     }
 
-    fn add_local(&mut self, name: &str, ty: IrType, mutable: bool, parameter: bool, span: Span) -> LocalId {
+    fn add_local(
+        &mut self,
+        name: &str,
+        ty: IrType,
+        mutable: bool,
+        parameter: bool,
+        span: Span,
+    ) -> LocalId {
         let id = LocalId(self.locals.len() as u32);
-        self.locals.push(IrLocal { id, name: name.to_owned(), ty: ty.clone(), mutable, parameter, span });
-        self.scopes.last_mut().expect("scope exists").insert(name.to_owned(), Binding { local: id, ty });
+        self.locals.push(IrLocal {
+            id,
+            name: name.to_owned(),
+            ty: ty.clone(),
+            mutable,
+            parameter,
+            span,
+        });
+        self.scopes
+            .last_mut()
+            .expect("scope exists")
+            .insert(name.to_owned(), Binding { local: id, ty });
         id
     }
 
     fn lookup(&self, name: &str) -> Option<Binding> {
-        self.scopes.iter().rev().find_map(|scope| scope.get(name).cloned())
+        self.scopes
+            .iter()
+            .rev()
+            .find_map(|scope| scope.get(name).cloned())
     }
 
     fn lower_statements(&mut self, statements: &[CoreStatement]) {
         for statement in statements {
-            if self.current_block().terminator.is_some() { break; }
+            if self.current_block().terminator.is_some() {
+                break;
+            }
             self.lower_statement(statement);
         }
     }
 
     fn lower_statement(&mut self, statement: &CoreStatement) {
         match statement {
-            CoreStatement::Let { name, ty, value, span }
-            | CoreStatement::Var { name, ty, value, span } => {
+            CoreStatement::Let {
+                name,
+                ty,
+                value,
+                span,
+            }
+            | CoreStatement::Var {
+                name,
+                ty,
+                value,
+                span,
+            } => {
                 let mutable = matches!(statement, CoreStatement::Var { .. });
                 if let Some((value_id, inferred)) = self.lower_expression(value) {
                     let declared = ty.as_ref().map(IrType::from).unwrap_or(inferred);
                     let local = self.add_local(name, declared, mutable, false, *span);
-                    self.emit(InstructionKind::StoreLocal { local, value: value_id }, None, *span);
+                    self.emit(
+                        InstructionKind::StoreLocal {
+                            local,
+                            value: value_id,
+                        },
+                        None,
+                        *span,
+                    );
                 }
             }
             CoreStatement::Assign { name, value, span } => {
                 if let Some(binding) = self.lookup(name) {
                     if let Some((value_id, _)) = self.lower_expression(value) {
-                        self.emit(InstructionKind::StoreLocal { local: binding.local, value: value_id }, None, *span);
+                        self.emit(
+                            InstructionKind::StoreLocal {
+                                local: binding.local,
+                                value: value_id,
+                            },
+                            None,
+                            *span,
+                        );
                     }
                 } else {
                     self.error(*span, format!("cannot lower unresolved variable '{name}'"));
@@ -411,26 +555,45 @@ impl<'a> FunctionBuilder<'a> {
                 }
             }
             CoreStatement::Return { value, span } => {
-                let result = value.as_ref().and_then(|expr| self.lower_expression(expr).map(|pair| pair.0));
+                let result = value
+                    .as_ref()
+                    .and_then(|expr| self.lower_expression(expr).map(|pair| pair.0));
                 self.terminate(Terminator::Return(result));
                 if value.is_none() && self.return_type != IrType::Unit {
                     self.error(*span, "missing value in non-Unit return");
                 }
             }
-            CoreStatement::When { condition, then_branch, else_branch, span } => {
+            CoreStatement::When {
+                condition,
+                then_branch,
+                else_branch,
+                span,
+            } => {
                 self.lower_when(condition, then_branch, else_branch, *span);
             }
             CoreStatement::Loop { count, body, span } => {
                 self.lower_loop(count, body, *span);
             }
-            CoreStatement::While { condition, body, span } => {
+            CoreStatement::While {
+                condition,
+                body,
+                span,
+            } => {
                 self.lower_while(condition, body, *span);
             }
         }
     }
 
-    fn lower_when(&mut self, condition: &CoreExpression, then_branch: &[CoreStatement], else_branch: &[CoreStatement], span: Span) {
-        let Some((condition_value, condition_type)) = self.lower_expression(condition) else { return; };
+    fn lower_when(
+        &mut self,
+        condition: &CoreExpression,
+        then_branch: &[CoreStatement],
+        else_branch: &[CoreStatement],
+        span: Span,
+    ) {
+        let Some((condition_value, condition_type)) = self.lower_expression(condition) else {
+            return;
+        };
         if condition_type != IrType::Bool {
             self.error(condition.span(), "IR branch condition is not Bool");
             return;
@@ -438,21 +601,29 @@ impl<'a> FunctionBuilder<'a> {
         let then_block = self.new_block();
         let else_block = self.new_block();
         let join_block = self.new_block();
-        self.terminate(Terminator::Branch { condition: condition_value, then_block, else_block });
+        self.terminate(Terminator::Branch {
+            condition: condition_value,
+            then_block,
+            else_block,
+        });
 
         self.switch_to(then_block);
         self.scopes.push(HashMap::new());
         self.lower_statements(then_branch);
         self.scopes.pop();
         let then_reaches_join = self.current_block().terminator.is_none();
-        if then_reaches_join { self.terminate(Terminator::Jump(join_block)); }
+        if then_reaches_join {
+            self.terminate(Terminator::Jump(join_block));
+        }
 
         self.switch_to(else_block);
         self.scopes.push(HashMap::new());
         self.lower_statements(else_branch);
         self.scopes.pop();
         let else_reaches_join = self.current_block().terminator.is_none();
-        if else_reaches_join { self.terminate(Terminator::Jump(join_block)); }
+        if else_reaches_join {
+            self.terminate(Terminator::Jump(join_block));
+        }
 
         if then_reaches_join || else_reaches_join {
             self.switch_to(join_block);
@@ -472,7 +643,11 @@ impl<'a> FunctionBuilder<'a> {
         self.switch_to(condition_block);
         if let Some((condition_value, condition_type)) = self.lower_expression(condition) {
             if condition_type == IrType::Bool {
-                self.terminate(Terminator::Branch { condition: condition_value, then_block: body_block, else_block: exit_block });
+                self.terminate(Terminator::Branch {
+                    condition: condition_value,
+                    then_block: body_block,
+                    else_block: exit_block,
+                });
             } else {
                 self.error(condition.span(), "IR while condition is not Bool");
                 self.terminate(Terminator::Jump(exit_block));
@@ -485,19 +660,30 @@ impl<'a> FunctionBuilder<'a> {
         self.scopes.push(HashMap::new());
         self.lower_statements(body);
         self.scopes.pop();
-        if self.current_block().terminator.is_none() { self.terminate(Terminator::Jump(condition_block)); }
+        if self.current_block().terminator.is_none() {
+            self.terminate(Terminator::Jump(condition_block));
+        }
         self.switch_to(exit_block);
     }
 
     fn lower_loop(&mut self, count: &CoreExpression, body: &[CoreStatement], span: Span) {
-        let Some((initial_count, count_type)) = self.lower_expression(count) else { return; };
+        let Some((initial_count, count_type)) = self.lower_expression(count) else {
+            return;
+        };
         if count_type != IrType::Int {
             self.error(count.span(), "IR repeat count is not Int");
             return;
         }
         let hidden_name = format!("$repeat_counter_{}", self.locals.len());
         let counter = self.add_local(&hidden_name, IrType::Int, true, false, span);
-        self.emit(InstructionKind::StoreLocal { local: counter, value: initial_count }, None, span);
+        self.emit(
+            InstructionKind::StoreLocal {
+                local: counter,
+                value: initial_count,
+            },
+            None,
+            span,
+        );
 
         let condition_block = self.new_block();
         let body_block = self.new_block();
@@ -506,28 +692,59 @@ impl<'a> FunctionBuilder<'a> {
         self.terminate(Terminator::Jump(condition_block));
 
         self.switch_to(condition_block);
-        let current = self.emit(InstructionKind::LoadLocal(counter), Some(IrType::Int), span).expect("load result");
+        let current = self
+            .emit(InstructionKind::LoadLocal(counter), Some(IrType::Int), span)
+            .expect("load result");
         let zero = self.constant(Constant::Int(0), IrType::Int, span);
-        let test = self.emit(
-            InstructionKind::Binary { operator: BinaryOperator::Greater, left: current, right: zero },
-            Some(IrType::Bool), span,
-        ).expect("comparison result");
-        self.terminate(Terminator::Branch { condition: test, then_block: body_block, else_block: exit_block });
+        let test = self
+            .emit(
+                InstructionKind::Binary {
+                    operator: BinaryOperator::Greater,
+                    left: current,
+                    right: zero,
+                },
+                Some(IrType::Bool),
+                span,
+            )
+            .expect("comparison result");
+        self.terminate(Terminator::Branch {
+            condition: test,
+            then_block: body_block,
+            else_block: exit_block,
+        });
 
         self.switch_to(body_block);
         self.scopes.push(HashMap::new());
         self.lower_statements(body);
         self.scopes.pop();
-        if self.current_block().terminator.is_none() { self.terminate(Terminator::Jump(step_block)); }
+        if self.current_block().terminator.is_none() {
+            self.terminate(Terminator::Jump(step_block));
+        }
 
         self.switch_to(step_block);
-        let current = self.emit(InstructionKind::LoadLocal(counter), Some(IrType::Int), span).expect("load result");
+        let current = self
+            .emit(InstructionKind::LoadLocal(counter), Some(IrType::Int), span)
+            .expect("load result");
         let one = self.constant(Constant::Int(1), IrType::Int, span);
-        let next = self.emit(
-            InstructionKind::Binary { operator: BinaryOperator::Subtract, left: current, right: one },
-            Some(IrType::Int), span,
-        ).expect("decrement result");
-        self.emit(InstructionKind::StoreLocal { local: counter, value: next }, None, span);
+        let next = self
+            .emit(
+                InstructionKind::Binary {
+                    operator: BinaryOperator::Subtract,
+                    left: current,
+                    right: one,
+                },
+                Some(IrType::Int),
+                span,
+            )
+            .expect("decrement result");
+        self.emit(
+            InstructionKind::StoreLocal {
+                local: counter,
+                value: next,
+            },
+            None,
+            span,
+        );
         self.terminate(Terminator::Jump(condition_block));
         self.switch_to(exit_block);
     }
@@ -536,59 +753,103 @@ impl<'a> FunctionBuilder<'a> {
         match expression {
             CoreExpression::Integer(raw, span) => {
                 let Some(value) = raw.parse::<i64>().ok() else {
-                    self.error(*span, "integer literal is outside the supported 64-bit IR range");
+                    self.error(
+                        *span,
+                        "integer literal is outside the supported 64-bit IR range",
+                    );
                     return None;
                 };
-                Some((self.constant(Constant::Int(value), IrType::Int, *span), IrType::Int))
+                Some((
+                    self.constant(Constant::Int(value), IrType::Int, *span),
+                    IrType::Int,
+                ))
             }
-            CoreExpression::Real(raw, span) => {
-                Some((self.constant(Constant::Real(raw.clone()), IrType::Real, *span), IrType::Real))
-            }
-            CoreExpression::Text(value, span) => {
-                Some((self.constant(Constant::Text(value.clone()), IrType::Text, *span), IrType::Text))
-            }
-            CoreExpression::Bool(value, span) => {
-                Some((self.constant(Constant::Bool(*value), IrType::Bool, *span), IrType::Bool))
-            }
+            CoreExpression::Real(raw, span) => Some((
+                self.constant(Constant::Real(raw.clone()), IrType::Real, *span),
+                IrType::Real,
+            )),
+            CoreExpression::Text(value, span) => Some((
+                self.constant(Constant::Text(value.clone()), IrType::Text, *span),
+                IrType::Text,
+            )),
+            CoreExpression::Bool(value, span) => Some((
+                self.constant(Constant::Bool(*value), IrType::Bool, *span),
+                IrType::Bool,
+            )),
             CoreExpression::Identifier(name, span) => {
                 let Some(binding) = self.lookup(name) else {
                     self.error(*span, format!("cannot lower unresolved variable '{name}'"));
                     return None;
                 };
-                let value = self.emit(InstructionKind::LoadLocal(binding.local), Some(binding.ty.clone()), *span)?;
+                let value = self.emit(
+                    InstructionKind::LoadLocal(binding.local),
+                    Some(binding.ty.clone()),
+                    *span,
+                )?;
                 Some((value, binding.ty))
             }
             CoreExpression::Group { expression, .. } => self.lower_expression(expression),
-            CoreExpression::Unary { operator, operand, span } => {
+            CoreExpression::Unary {
+                operator,
+                operand,
+                span,
+            } => {
                 let (operand, ty) = self.lower_expression(operand)?;
                 let operator = match operator {
                     AstUnary::Positive => UnaryOperator::Positive,
                     AstUnary::Negative => UnaryOperator::Negative,
                     AstUnary::Not => UnaryOperator::Not,
                 };
-                let result_type = if operator == UnaryOperator::Not { IrType::Bool } else { ty };
-                let result = self.emit(InstructionKind::Unary { operator, operand }, Some(result_type.clone()), *span)?;
+                let result_type = if operator == UnaryOperator::Not {
+                    IrType::Bool
+                } else {
+                    ty
+                };
+                let result = self.emit(
+                    InstructionKind::Unary { operator, operand },
+                    Some(result_type.clone()),
+                    *span,
+                )?;
                 Some((result, result_type))
             }
-            CoreExpression::Binary { left, operator, right, span } => {
+            CoreExpression::Binary {
+                left,
+                operator,
+                right,
+                span,
+            } => {
                 let (left_value, left_type) = self.lower_expression(left)?;
                 let (right_value, right_type) = self.lower_expression(right)?;
                 let operator = map_binary(operator);
                 let result_type = match operator {
-                    BinaryOperator::Equal | BinaryOperator::NotEqual | BinaryOperator::Less
-                    | BinaryOperator::LessEqual | BinaryOperator::Greater | BinaryOperator::GreaterEqual
-                    | BinaryOperator::And | BinaryOperator::Or => IrType::Bool,
+                    BinaryOperator::Equal
+                    | BinaryOperator::NotEqual
+                    | BinaryOperator::Less
+                    | BinaryOperator::LessEqual
+                    | BinaryOperator::Greater
+                    | BinaryOperator::GreaterEqual
+                    | BinaryOperator::And
+                    | BinaryOperator::Or => IrType::Bool,
                     BinaryOperator::Add if left_type == IrType::Text => IrType::Text,
                     _ if left_type == IrType::Real || right_type == IrType::Real => IrType::Real,
                     _ => IrType::Int,
                 };
                 let result = self.emit(
-                    InstructionKind::Binary { operator, left: left_value, right: right_value },
-                    Some(result_type.clone()), *span,
+                    InstructionKind::Binary {
+                        operator,
+                        left: left_value,
+                        right: right_value,
+                    },
+                    Some(result_type.clone()),
+                    *span,
                 )?;
                 Some((result, result_type))
             }
-            CoreExpression::Call { callee, arguments, span } => {
+            CoreExpression::Call {
+                callee,
+                arguments,
+                span,
+            } => {
                 let CoreExpression::Identifier(name, _) = callee.as_ref() else {
                     self.error(*span, "only named function calls can be lowered");
                     return None;
@@ -598,27 +859,41 @@ impl<'a> FunctionBuilder<'a> {
                     return None;
                 };
                 let Some(signature) = self.semantic.functions.get(name) else {
-                    self.error(*span, format!("missing semantic signature for function '{name}'"));
+                    self.error(
+                        *span,
+                        format!("missing semantic signature for function '{name}'"),
+                    );
                     return None;
                 };
                 let result_type = IrType::from(&signature.return_type);
                 let mut values = Vec::with_capacity(arguments.len());
                 for argument in arguments {
-                    let Some((value, argument_type)) = self.lower_expression(argument) else { return None; };
+                    let Some((value, argument_type)) = self.lower_expression(argument) else {
+                        return None;
+                    };
                     if argument_type == IrType::Unit {
-                        self.error(argument.span(), "a Unit call cannot be used as an argument value");
+                        self.error(
+                            argument.span(),
+                            "a Unit call cannot be used as an argument value",
+                        );
                         return None;
                     }
                     values.push(value);
                 }
                 let result = self.emit(
-                    InstructionKind::Call { function, arguments: values },
+                    InstructionKind::Call {
+                        function,
+                        arguments: values,
+                    },
                     (result_type != IrType::Unit).then_some(result_type.clone()),
                     *span,
                 );
                 if result_type == IrType::Unit {
                     // Unit calls are side effects and intentionally have no SSA result.
-                    self.error(*span, "a Unit-returning call cannot be used where a value is required");
+                    self.error(
+                        *span,
+                        "a Unit-returning call cannot be used where a value is required",
+                    );
                     None
                 } else {
                     result.map(|value| (value, result_type))
@@ -628,7 +903,10 @@ impl<'a> FunctionBuilder<'a> {
     }
 
     fn error(&mut self, span: Span, message: impl Into<String>) {
-        self.errors.push(IrError { message: message.into(), span });
+        self.errors.push(IrError {
+            message: message.into(),
+            span,
+        });
     }
 }
 
@@ -668,39 +946,73 @@ mod tests {
     fn lowers_dot_hello_world_to_output_and_halt() {
         let ir = compile_ir(".l \"Hello world\"");
         assert_eq!(ir.main.blocks[0].instructions.len(), 2);
-        assert!(matches!(ir.main.blocks[0].instructions[1].kind, InstructionKind::Output(_)));
+        assert!(matches!(
+            ir.main.blocks[0].instructions[1].kind,
+            InstructionKind::Output(_)
+        ));
         assert_eq!(ir.main.blocks[0].terminator, Some(Terminator::Halt));
     }
 
     #[test]
     fn lowers_variables_and_assignment_to_local_slots() {
-        let ir = compile_ir(r#"apolix "P" { main { var score: Int := 2; score <- score + 3; out(score); } }"#);
+        let ir = compile_ir(
+            r#"apolix "P" { main { var score: Int := 2; score <- score + 3; out(score); } }"#,
+        );
         assert_eq!(ir.main.locals.len(), 1);
-        assert!(ir.main.blocks[0].instructions.iter().any(|item| matches!(&item.kind, InstructionKind::StoreLocal { .. })));
+        assert!(
+            ir.main.blocks[0]
+                .instructions
+                .iter()
+                .any(|item| matches!(&item.kind, InstructionKind::StoreLocal { .. }))
+        );
     }
 
     #[test]
     fn lowers_functions_and_calls_with_typed_results() {
-        let ir = compile_ir(r#"apolix "P" { main { let result := add(2, 3); out(result); } fn add(a: Int, b: Int) -> Int { return a + b; } }"#);
+        let ir = compile_ir(
+            r#"apolix "P" { main { let result := add(2, 3); out(result); } fn add(a: Int, b: Int) -> Int { return a + b; } }"#,
+        );
         assert_eq!(ir.functions.len(), 1);
         assert_eq!(ir.functions[0].parameters.len(), 2);
-        assert!(ir.main.blocks[0].instructions.iter().any(|item| matches!(&item.kind, InstructionKind::Call { .. })));
+        assert!(
+            ir.main.blocks[0]
+                .instructions
+                .iter()
+                .any(|item| matches!(&item.kind, InstructionKind::Call { .. }))
+        );
     }
 
     #[test]
     fn lowers_branches_and_both_loop_forms_into_basic_blocks() {
-        let ir = compile_ir(r#"apolix "P" { main { var n: Int := 2; when n > 0 { out(n); } else { out(0); } loop 2 times { out(n); } while n > 0 { n <- n - 1; } } }"#);
+        let ir = compile_ir(
+            r#"apolix "P" { main { var n: Int := 2; when n > 0 { out(n); } else { out(0); } loop 2 times { out(n); } while n > 0 { n <- n - 1; } } }"#,
+        );
         assert!(ir.main.blocks.len() >= 10);
-        assert!(ir.main.blocks.iter().any(|block| matches!(&block.terminator, Some(Terminator::Branch { .. }))));
-        assert!(ir.main.blocks.iter().any(|block| matches!(&block.terminator, Some(Terminator::Jump(_)))));
+        assert!(
+            ir.main
+                .blocks
+                .iter()
+                .any(|block| matches!(&block.terminator, Some(Terminator::Branch { .. })))
+        );
+        assert!(
+            ir.main
+                .blocks
+                .iter()
+                .any(|block| matches!(&block.terminator, Some(Terminator::Jump(_))))
+        );
     }
 
     #[test]
     fn preserves_functions_that_return_from_both_branches() {
-        let ir = compile_ir(r#"apolix "P" { fn choose(flag: Bool) -> Int { when flag { return 1; } else { return 2; } } main {} }"#);
-        assert!(ir.functions[0].blocks.iter().any(|block| {
-            block.terminator == Some(Terminator::Unreachable)
-        }));
+        let ir = compile_ir(
+            r#"apolix "P" { fn choose(flag: Bool) -> Int { when flag { return 1; } else { return 2; } } main {} }"#,
+        );
+        assert!(
+            ir.functions[0]
+                .blocks
+                .iter()
+                .any(|block| { block.terminator == Some(Terminator::Unreachable) })
+        );
     }
 
     #[test]
@@ -712,15 +1024,30 @@ mod tests {
 
     #[test]
     fn validator_detects_missing_terminators_and_targets() {
-        let span = Span { start: 0, end: 0, line: 1, column: 1, end_line: 1, end_column: 1 };
+        let span = Span {
+            start: 0,
+            end: 0,
+            line: 1,
+            column: 1,
+            end_line: 1,
+            end_column: 1,
+        };
         let broken = IrProgram {
             name: "broken".to_owned(),
             functions: Vec::new(),
             main: IrFunction {
-                id: FunctionId(0), name: "main".to_owned(), parameters: Vec::new(),
-                return_type: IrType::Unit, locals: Vec::new(),
-                blocks: vec![BasicBlock { id: BlockId(0), instructions: Vec::new(), terminator: Some(Terminator::Jump(BlockId(9))) }],
-                entry: BlockId(0), span,
+                id: FunctionId(0),
+                name: "main".to_owned(),
+                parameters: Vec::new(),
+                return_type: IrType::Unit,
+                locals: Vec::new(),
+                blocks: vec![BasicBlock {
+                    id: BlockId(0),
+                    instructions: Vec::new(),
+                    terminator: Some(Terminator::Jump(BlockId(9))),
+                }],
+                entry: BlockId(0),
+                span,
             },
         };
         assert!(validate(&broken).is_err());

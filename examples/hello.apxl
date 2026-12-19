@@ -1,0 +1,5 @@
+project "HelloApolix"
+
+begin
+    display "Hello from Apolix!"
+finish

@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   quality:
@@ -16,24 +16,11 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      - name: Apply Rust formatting
-        run: cargo fmt --all
-      - name: Commit formatting changes
-        run: |
-          if ! git diff --quiet; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add .
-            git commit -m "Apply Rust formatting"
-            git push
-          fi
-      - name: Verify formatting
+      - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Run tests
         run: cargo test --workspace

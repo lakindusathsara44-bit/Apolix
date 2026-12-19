@@ -1,0 +1,15 @@
+[package]
+name = "apolix-compiler"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+apolix-lexer = { path = "../apolix-lexer" }
+apolix-parser = { path = "../apolix-parser" }
+apolix-semantics = { path = "../apolix-semantics" }
+apolix-ir = { path = "../apolix-ir" }
+apolix-bytecode = { path = "../apolix-bytecode" }
+
+[lints]
+workspace = true

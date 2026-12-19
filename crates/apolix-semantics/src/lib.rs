@@ -32,6 +32,7 @@ pub fn analyze(program: &Program) -> Result<SemanticModel, Vec<SemanticError>> {
     Analyzer::new().run(program)
 }
 
+#[derive(Clone)]
 struct Variable { ty: T, mutable: bool }
 struct Analyzer {
     scopes: Vec<HashMap<String, Variable>>,
@@ -90,12 +91,11 @@ impl Analyzer {
             }
             S::Change { name, value, span } => {
                 let actual = self.expression(value);
-                match self.lookup(name) {
+                match self.lookup(name).cloned() {
                     None => self.error(*span, format!("undefined variable '{name}'")),
                     Some(variable) if !variable.mutable => self.error(*span, format!("'{name}' cannot be changed")),
                     Some(variable) => {
-                        let expected = variable.ty.clone();
-                        if let Some(actual) = actual { self.require_compatible(&expected, &actual, value.span(), "assignment"); }
+                        if let Some(actual) = actual { self.require_compatible(&variable.ty, &actual, value.span(), "assignment"); }
                     }
                 }
             }

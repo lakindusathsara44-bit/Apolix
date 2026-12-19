@@ -52,6 +52,7 @@ A reserved word cannot be used as an ordinary identifier.
 - Integer literals contain decimal digits.
 - Decimal literals contain digits, a dot, and at least one digit after the dot.
 - Underscores may separate digits, but must occur between two digits.
+- A separator immediately before or after the decimal point is invalid; examples include `1_.2` and `1._2`.
 - Underscores are removed from the token's normalized literal value.
 - Exponents, hexadecimal, binary, octal, leading-dot decimals, and trailing-dot decimals are not supported in v0.1.
 - Numeric range and overflow are semantic/type-system concerns, not lexer concerns.

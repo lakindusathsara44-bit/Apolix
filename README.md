@@ -53,7 +53,7 @@
 
 - Lexer: v0.1 implementation plus initial 0.2 core tokens.
 - Parser v0.1: legacy grammar remains available through `parse`.
-- Parser 0.2: separate `parse_core` API and initial syntax tests; CI verification is pending.
+- Parser 0.2: separate `parse_core` API and initial syntax tests; formatting, workspace tests, and Clippy passed in GitHub Actions run 58 (code commit `2515888`).
 - Semantic Analyzer v0.1: initial scope, name, function, and static type checks with unit tests.
 - Apolix Web: design proposal only; no Web DSL parser or HTML/CSS generator exists yet.
 - Interpreter, bytecode VM, garbage collector, and LLVM backend remain unimplemented.

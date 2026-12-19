@@ -261,16 +261,14 @@ impl CoreAnalyzer {
                 }
                 self.pop_scope();
             }
-            S::While {
-                condition,
-                body,
-                ..
-            } => {
+            S::While { condition, body, .. } => {
                 if let Some(actual) = self.expression(condition) {
                     self.compatible(&T::Bool, &actual, condition.span(), "while condition");
                 }
                 self.push_scope();
-                for child in body { self.statement(child); }
+                for child in body {
+                    self.statement(child);
+                }
                 self.pop_scope();
             }
         }
@@ -332,7 +330,11 @@ impl CoreAnalyzer {
                     }
                     B::Equal | B::NotEqual if left_type == right_type => Some(T::Bool),
                     B::Less | B::LessEqual | B::Greater | B::GreaterEqual
-                        if left_type == right_type && (numeric(&left_type) || left_type == T::Text) => Some(T::Bool),
+                        if left_type == right_type
+                            && (numeric(&left_type) || left_type == T::Text) =>
+                    {
+                        Some(T::Bool)
+                    }
                     B::Add => {
                         self.error(*span, "'+' requires two numeric values or two Text values");
                         None
@@ -375,7 +377,9 @@ impl CoreAnalyzer {
                 };
                 let Some(signature) = self.functions.get(name).cloned() else {
                     self.error(*span, format!("unknown function '{name}'"));
-                    for argument in arguments { self.expression(argument); }
+                    for argument in arguments {
+                        self.expression(argument);
+                    }
                     return None;
                 };
                 if arguments.len() != signature.parameters.len() {

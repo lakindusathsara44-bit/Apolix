@@ -146,10 +146,10 @@ impl Analyzer {
                 span,
             } => {
                 self.validate_type(ty, *span);
-                if let Some(value) = value {
-                    if let Some(actual) = self.expression(value) {
-                        self.require_compatible(ty, &actual, value.span(), "initializer");
-                    }
+                if let Some(value) = value
+                    && let Some(actual) = self.expression(value)
+                {
+                    self.require_compatible(ty, &actual, value.span(), "initializer");
                 }
                 self.declare(name, ty.clone(), *span, true);
             }

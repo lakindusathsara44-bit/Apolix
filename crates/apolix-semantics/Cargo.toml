@@ -8,5 +8,8 @@ license.workspace = true
 apolix-ast = { path = "../apolix-ast" }
 apolix-types = { path = "../apolix-types" }
 
+[dev-dependencies]
+apolix-parser = { path = "../apolix-parser" }
+
 [lints]
 workspace = true

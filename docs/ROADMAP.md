@@ -3,6 +3,7 @@
 This is a plan, not a list of completed features.
 
 ## Foundation
+- [x] Define beginner-first learning principles and language quality gates (design document).
 - [x] Confirm name: Apolix.
 - [x] Confirm repository: lakindusathsara44-bit/Apolix.
 - [x] Confirm Apache-2.0.

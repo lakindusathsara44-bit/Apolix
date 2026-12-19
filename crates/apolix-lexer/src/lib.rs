@@ -48,6 +48,15 @@ pub enum TokenKind {
     String(String),
 
     // Program and declaration keywords
+    Apolix,
+    Main,
+    Let,
+    Var,
+    Fn,
+    Return,
+    Out,
+    Else,
+    Loop,
     Project,
     Begin,
     Finish,
@@ -62,6 +71,9 @@ pub enum TokenKind {
 
     // Primitive type keywords
     TypeText,
+    TypeInt,
+    TypeReal,
+    TypeBool,
     TypeInteger,
     TypeDecimal,
     TypeBoolean,
@@ -112,6 +124,9 @@ pub enum TokenKind {
     Percent,
     Equal,
     EqualEqual,
+    Initialize,
+    Update,
+    Arrow,
     Bang,
     BangEqual,
     Less,
@@ -129,6 +144,7 @@ pub enum TokenKind {
     Comma,
     Colon,
     Dot,
+    Semicolon,
 
     Newline,
     Eof,
@@ -142,6 +158,15 @@ impl TokenKind {
             Self::Integer(_) => "integer literal",
             Self::Decimal(_) => "decimal literal",
             Self::String(_) => "string literal",
+            Self::Apolix => "apolix",
+            Self::Main => "main",
+            Self::Let => "let",
+            Self::Var => "var",
+            Self::Fn => "fn",
+            Self::Return => "return",
+            Self::Out => "out",
+            Self::Else => "else",
+            Self::Loop => "loop",
             Self::Project => "project",
             Self::Begin => "begin",
             Self::Finish => "finish",
@@ -153,7 +178,10 @@ impl TokenKind {
             Self::Produces => "produces",
             Self::Give => "give",
             Self::Display => "display",
-            Self::TypeText => "text",
+            Self::TypeText => "Text",
+            Self::TypeInt => "Int",
+            Self::TypeReal => "Real",
+            Self::TypeBool => "Bool",
             Self::TypeInteger => "integer",
             Self::TypeDecimal => "decimal",
             Self::TypeBoolean => "boolean",
@@ -196,6 +224,9 @@ impl TokenKind {
             Self::Percent => "%",
             Self::Equal => "=",
             Self::EqualEqual => "==",
+            Self::Initialize => ":=",
+            Self::Update => "<-",
+            Self::Arrow => "->",
             Self::Bang => "!",
             Self::BangEqual => "!=",
             Self::Less => "<",
@@ -211,6 +242,7 @@ impl TokenKind {
             Self::Comma => ",",
             Self::Colon => ":",
             Self::Dot => ".",
+            Self::Semicolon => ";",
             Self::Newline => "newline",
             Self::Eof => "end of file",
         }
@@ -279,7 +311,7 @@ impl<'a> Scanner<'a> {
                 '0'..='9' => self.number(),
                 ch if is_identifier_start(ch) => self.identifier(),
                 '+' => self.single(TokenKind::Plus),
-                '-' => self.single(TokenKind::Minus),
+                '-' => self.minus_or_arrow(),
                 '*' => self.single(TokenKind::Star),
                 '/' => self.single(TokenKind::Slash),
                 '%' => self.single(TokenKind::Percent),
@@ -290,11 +322,12 @@ impl<'a> Scanner<'a> {
                 '{' => self.single(TokenKind::LeftBrace),
                 '}' => self.single(TokenKind::RightBrace),
                 ',' => self.single(TokenKind::Comma),
-                ':' => self.single(TokenKind::Colon),
+                ':' => self.colon_or_initialize(),
+                ';' => self.single(TokenKind::Semicolon),
                 '.' => self.single(TokenKind::Dot),
                 '=' => self.paired('=', TokenKind::EqualEqual, TokenKind::Equal),
                 '!' => self.paired('=', TokenKind::BangEqual, TokenKind::Bang),
-                '<' => self.paired('=', TokenKind::LessEqual, TokenKind::Less),
+                '<' => self.less_or_update(),
                 '>' => self.paired('=', TokenKind::GreaterEqual, TokenKind::Greater),
                 _ => self.unexpected_character(),
             }
@@ -376,6 +409,44 @@ impl<'a> Scanner<'a> {
             self.emit(paired, start);
         } else {
             self.emit(single, start);
+        }
+    }
+
+    fn colon_or_initialize(&mut self) {
+        let start = self.mark();
+        self.bump();
+        if self.peek() == Some('=') {
+            self.bump();
+            self.emit(TokenKind::Initialize, start);
+        } else {
+            self.emit(TokenKind::Colon, start);
+        }
+    }
+
+    fn minus_or_arrow(&mut self) {
+        let start = self.mark();
+        self.bump();
+        if self.peek() == Some('>') {
+            self.bump();
+            self.emit(TokenKind::Arrow, start);
+        } else {
+            self.emit(TokenKind::Minus, start);
+        }
+    }
+
+    fn less_or_update(&mut self) {
+        let start = self.mark();
+        self.bump();
+        match self.peek() {
+            Some('=') => {
+                self.bump();
+                self.emit(TokenKind::LessEqual, start);
+            }
+            Some('-') => {
+                self.bump();
+                self.emit(TokenKind::Update, start);
+            }
+            _ => self.emit(TokenKind::Less, start),
         }
     }
 
@@ -533,6 +604,19 @@ fn is_identifier_continue(ch: char) -> bool {
 
 fn keyword(text: &str) -> Option<TokenKind> {
     Some(match text {
+        "apolix" => TokenKind::Apolix,
+        "main" => TokenKind::Main,
+        "let" => TokenKind::Let,
+        "var" => TokenKind::Var,
+        "fn" => TokenKind::Fn,
+        "return" => TokenKind::Return,
+        "out" => TokenKind::Out,
+        "else" => TokenKind::Else,
+        "loop" => TokenKind::Loop,
+        "Text" => TokenKind::TypeText,
+        "Int" => TokenKind::TypeInt,
+        "Real" => TokenKind::TypeReal,
+        "Bool" => TokenKind::TypeBool,
         "project" => TokenKind::Project,
         "begin" => TokenKind::Begin,
         "finish" => TokenKind::Finish,
@@ -597,6 +681,41 @@ mod tests {
     }
 
     #[test]
+    fn recognizes_apolix_core_syntax() {
+        assert_eq!(
+            kinds("apolix main let var fn return out else loop Text Int Real Bool"),
+            vec![
+                TokenKind::Apolix,
+                TokenKind::Main,
+                TokenKind::Let,
+                TokenKind::Var,
+                TokenKind::Fn,
+                TokenKind::Return,
+                TokenKind::Out,
+                TokenKind::Else,
+                TokenKind::Loop,
+                TokenKind::TypeText,
+                TokenKind::TypeInt,
+                TokenKind::TypeReal,
+                TokenKind::TypeBool,
+                TokenKind::Eof,
+            ]
+        );
+        assert_eq!(
+            kinds(":= <- -> <= < -"),
+            vec![
+                TokenKind::Initialize,
+                TokenKind::Update,
+                TokenKind::Arrow,
+                TokenKind::LessEqual,
+                TokenKind::Less,
+                TokenKind::Minus,
+                TokenKind::Eof,
+            ]
+        );
+    }
+
+    #[test]
     fn recognizes_keywords_and_identifiers() {
         assert_eq!(
             kinds("project begin finish define display"),
@@ -637,7 +756,7 @@ mod tests {
     #[test]
     fn scans_operators_and_delimiters() {
         assert_eq!(
-            kinds("= == ! != < <= > >= + - * / % ( ) [ ] { } , : ."),
+            kinds("= == ! != < <= > >= + - * / % ( ) [ ] { } , : . ; := <- ->"),
             vec![
                 TokenKind::Equal,
                 TokenKind::EqualEqual,
@@ -661,6 +780,10 @@ mod tests {
                 TokenKind::Comma,
                 TokenKind::Colon,
                 TokenKind::Dot,
+                TokenKind::Semicolon,
+                TokenKind::Initialize,
+                TokenKind::Update,
+                TokenKind::Arrow,
                 TokenKind::Eof,
             ]
         );

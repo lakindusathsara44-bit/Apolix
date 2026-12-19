@@ -112,11 +112,18 @@ impl CoreAnalyzer {
     }
 
     fn declare(&mut self, name: &str, ty: T, span: Span, mutable: bool) {
-        let current = self.scopes.last_mut().expect("a scope always exists");
-        if current.contains_key(name) {
+        let already_declared = self
+            .scopes
+            .last()
+            .expect("a scope always exists")
+            .contains_key(name);
+        if already_declared {
             self.error(span, format!("'{name}' is already declared in this scope"));
         } else {
-            current.insert(name.to_owned(), Variable { ty, mutable });
+            self.scopes
+                .last_mut()
+                .expect("a scope always exists")
+                .insert(name.to_owned(), Variable { ty, mutable });
         }
     }
 

@@ -154,6 +154,9 @@ impl CoreParser {
 
     fn program(mut self) -> Result<CoreProgram, Vec<CoreParseError>> {
         self.separators();
+        if self.check(&K::Dot) {
+            return self.dot_program();
+        }
         let start = self.peek().span;
         self.expected(K::Apolix, "expected 'apolix' at the start of the file");
         let name = match self.bump().kind {
@@ -218,6 +221,34 @@ impl CoreParser {
                 name,
                 functions,
                 main: main.unwrap_or_default(),
+                span: join(start, end),
+            })
+        } else {
+            Err(self.errors)
+        }
+    }
+
+    /// Parse compact Dot Syntax as an implicit main program.
+    fn dot_program(mut self) -> Result<CoreProgram, Vec<CoreParseError>> {
+        let start = self.peek().span;
+        let mut statements = Vec::new();
+        while !self.check(&K::Eof) {
+            let before = self.index;
+            if let Some(statement) = self.statement() {
+                statements.push(statement);
+            }
+            if self.index == before {
+                self.error(self.peek().span, "unable to parse Dot Syntax command");
+                self.bump();
+            }
+            self.separators();
+        }
+        let end = self.peek().span;
+        if self.errors.is_empty() {
+            Ok(CoreProgram {
+                name: "DotProgram".to_owned(),
+                functions: Vec::new(),
+                main: statements,
                 span: join(start, end),
             })
         } else {
@@ -389,11 +420,74 @@ impl CoreParser {
                     span: join(start, end),
                 })
             }
+            K::Dot => self.dot_statement(),
             K::When => self.when_statement(),
             K::Loop => self.loop_statement(),
             K::While => self.while_statement(),
             _ => {
                 self.error(self.peek().span, "expected a supported statement");
+                None
+            }
+        }
+    }
+
+    /// Parse a compact command beginning with a dot, for example .l "Hello".
+    fn dot_statement(&mut self) -> Option<S> {
+        let start = self.expected(K::Dot, "expected '.' before Dot Syntax command");
+        let (command, command_span) = self.identifier("expected a Dot Syntax command letter")?;
+        match command.as_str() {
+            "l" => {
+                let value = self.expression(0)?;
+                let end = value.span();
+                self.statement_end();
+                Some(S::Out { value, span: join(start, end) })
+            }
+            "v" => {
+                let (name, _) = self.identifier("expected a variable name after '.v'")?;
+                self.expected(K::Equal, "expected '=' after variable name in '.v' declaration");
+                let value = self.expression(0)?;
+                let end = value.span();
+                self.statement_end();
+                Some(S::Var { name, ty: None, value, span: join(start, end) })
+            }
+            "c" => {
+                let condition = self.expression(0)?;
+                self.separators();
+                let then_branch = self.block(".c condition");
+                self.separators();
+                let else_branch = if self.check(&K::Dot) {
+                    let save = self.index;
+                    self.bump();
+                    match self.identifier("expected command after '.'") {
+                        Some((name, _)) if name == "e" => {
+                            self.separators();
+                            self.block(".e alternative")
+                        }
+                        _ => {
+                            self.index = save;
+                            Vec::new()
+                        }
+                    }
+                } else {
+                    Vec::new()
+                };
+                let end = self.previous().span;
+                Some(S::When { condition, then_branch, else_branch, span: join(start, end) })
+            }
+            "r" => {
+                let count = self.expression(0)?;
+                self.separators();
+                let (body, end) = self.block_with_span(".r repeat");
+                Some(S::Loop { count, body, span: join(start, end) })
+            }
+            "w" => {
+                let condition = self.expression(0)?;
+                self.separators();
+                let (body, end) = self.block_with_span(".w while");
+                Some(S::While { condition, body, span: join(start, end) })
+            }
+            _ => {
+                self.error(command_span, format!("unknown Dot Syntax command '.{command}'"));
                 None
             }
         }

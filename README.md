@@ -33,6 +33,16 @@
 - `docs/` — language specification drafts, architecture, memory model, and roadmap.
 - `examples/` — illustrative source programs (syntax is provisional until the grammar is frozen).
 
+## Language design documents
+
+- [Language Specification](docs/LANGUAGE_SPEC.md)
+- [Syntax Notes](docs/SYNTAX.md)
+- [Lexical Specification](docs/LEXICAL_SPEC.md)
+- [Type System](docs/TYPE_SYSTEM.md)
+- [Compiler Architecture](docs/ARCHITECTURE.md)
+- [Memory Model](docs/MEMORY_MODEL.md)
+- [Development Roadmap](docs/ROADMAP.md)
+
 ## Development status
 
 - Lexer v0.1: initial tokenizer, token spans, lexical errors, and unit tests are implemented.

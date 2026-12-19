@@ -437,7 +437,7 @@ fn keyword(text: &str) -> Option<TokenKind> {
     Some(match text {
         "project" => TokenKind::Project, "begin" => TokenKind::Begin,
         "finish" => TokenKind::Finish, "define" => TokenKind::Define,
-        "change" => TokenKind::Change, "as" => TokenKind::As,
+        "change" => TokenKind::Change, "as" => TokenKind::As, "to" => TokenKind::To,
         "constant" => TokenKind::Constant, "produces" => TokenKind::Produces,
         "give" => TokenKind::Give, "display" => TokenKind::Display,
         "text" => TokenKind::TypeText, "integer" => TokenKind::TypeInteger,

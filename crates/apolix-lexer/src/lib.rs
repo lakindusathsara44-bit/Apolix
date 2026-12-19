@@ -617,6 +617,8 @@ fn keyword(text: &str) -> Option<TokenKind> {
         "Int" => TokenKind::TypeInt,
         "Real" => TokenKind::TypeReal,
         "Bool" => TokenKind::TypeBool,
+        "Byte" => TokenKind::TypeByte,
+        "Unit" => TokenKind::TypeUnit,
         "project" => TokenKind::Project,
         "begin" => TokenKind::Begin,
         "finish" => TokenKind::Finish,

@@ -14,7 +14,10 @@ This is a plan, not a list of completed features.
 - [ ] Specify source spans and diagnostic format.
 
 ## 0.1 — Frontend
-- [ ] Lexer and source locations.
+- [x] Initial lexer API, token kinds, source spans, and lexical diagnostics implemented.
+- [x] Lexer unit tests added for keywords, identifiers, numbers, operators, strings, comments, Unicode spans, and invalid input.
+- [x] Draft lexical specification documented.
+- [ ] Lexer CI run and review; freeze lexical rules.
 - [ ] Parser and AST.
 - [ ] Syntax diagnostics.
 - [ ] Name resolution.

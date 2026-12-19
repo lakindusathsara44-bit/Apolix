@@ -38,12 +38,11 @@ struct Analyzer {
     functions: HashMap<String, FunctionSignature>,
     errors: Vec<SemanticError>,
     current_return: Option<T>,
-    loop_depth: usize,
 }
 impl Analyzer {
     fn new() -> Self {
         Self { scopes: vec![HashMap::new()], functions: HashMap::new(),
-            errors: Vec::new(), current_return: None, loop_depth: 0 }
+            errors: Vec::new(), current_return: None }
     }
     fn run(mut self, program: &Program) -> Result<SemanticModel, Vec<SemanticError>> {
         // Register function signatures first so functions can call later functions.
@@ -81,13 +80,13 @@ impl Analyzer {
     }
     fn statement(&mut self, statement: &S) {
         match statement {
-            S::Define { name, ty, value, .. } => {
+            S::Define { name, ty, value, span } => {
                 if let Some(value) = value {
                     if let Some(actual) = self.expression(value) {
                         self.require_compatible(ty, &actual, value.span(), "initializer");
                     }
                 }
-                self.declare(name, ty.clone(), value.as_ref().map(E::span).unwrap_or_else(|| self.fallback_span()), true);
+                self.declare(name, ty.clone(), *span, true);
             }
             S::Change { name, value, span } => {
                 let actual = self.expression(value);
@@ -118,7 +117,7 @@ impl Analyzer {
             }
             S::Repeat { count, body, .. } => {
                 if let Some(actual)=self.expression(count) { self.require_compatible(&T::Integer,&actual,count.span(),"repeat count"); }
-                self.loop_depth+=1; self.push_scope(); for s in body { self.statement(s); } self.pop_scope(); self.loop_depth-=1;
+                self.push_scope(); for s in body { self.statement(s); } self.pop_scope();
             }
             S::While { condition, body, .. } => {
                 if let Some(actual)=self.expression(condition) { self.require_compatible(&T::Boolean,&actual,condition.span(),"while condition"); }
@@ -200,10 +199,6 @@ impl Analyzer {
     }
     fn require_compatible(&mut self,expected:&T,actual:&T,span:Span,context:&str){
         if expected!=actual {self.error(span,format!("{context} has type {actual:?}; expected {expected:?}"));}
-    }
-    fn fallback_span(&self)->Span{
-        // A declaration without an initializer has no dedicated span in AST v0.1.
-        Span{start:0,end:0,line:1,column:1,end_line:1,end_column:1}
     }
 }
 fn is_numeric(ty:&T)->bool{matches!(ty,T::Integer|T::Decimal)}

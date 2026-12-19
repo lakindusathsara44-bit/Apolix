@@ -1,4 +1,7 @@
 //! Recursive-descent and Pratt parser for the Apolix draft grammar.
+
+mod core;
+pub use core::{parse_core, CoreParseError, CoreParserError};
 use apolix_ast::{
     BinaryOperator as B, Expression as E, Parameter, Program, Statement as S, TypeName as T,
     UnaryOperator as U,

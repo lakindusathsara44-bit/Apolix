@@ -47,7 +47,7 @@ allow verify require
 and or not
 ```
 
-The capitalized spellings `Text`, `Int`, `Real`, and `Bool` are distinct reserved type names for the proposed core syntax. `Byte` and `Unit` remain part of the legacy token set and their final spelling is still under review.
+The capitalized spellings `Text`, `Int`, `Real`, `Bool`, `Byte`, and `Unit` are reserved type names for the proposed core syntax.
 
 A reserved word cannot be used as an ordinary identifier.
 

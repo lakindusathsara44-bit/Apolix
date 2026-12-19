@@ -1,6 +1,6 @@
 # Apolix Syntax Notes
 
-**Status:** provisional parser v0.1 grammar; not a frozen language specification. See [LEXICAL_SPEC.md](LEXICAL_SPEC.md).
+**Status:** provisional grammar accepted by the current parser v0.1 only; not the proposed long-term Apolix syntax and not a frozen language specification. The proposed core syntax is documented in [LANGUAGE_IDENTITY.md](LANGUAGE_IDENTITY.md). See [LEXICAL_SPEC.md](LEXICAL_SPEC.md) for the lexer that is actually implemented.
 
 ## Program
 A source file has one project header and one body:

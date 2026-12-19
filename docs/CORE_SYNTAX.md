@@ -1,15 +1,13 @@
 # Apolix Core Syntax 0.2
 
-**Status:** provisional. The separate `parse_core` parser API accepts both the full block syntax and the compact Dot Syntax. Neither syntax is yet type-checked end-to-end or executable.
+**Status:** provisional. The lexer, parser, and initial semantic analyzer support the documented core syntax. This is not yet an executable compiler or frozen language specification.
 
 ## Two source styles, one language
 
-Apolix offers two spellings for different workflows:
-
-- **Dot Syntax** is a compact, beginner-friendly style for small scripts.
+- **Dot Syntax** is a compact style for short scripts and beginners.
 - **Full Syntax** is an explicit style for larger programs, functions, and typed declarations.
 
-Both are intended to produce the same core AST and share one future compiler and runtime. They are not separate languages.
+Both parse into the same `CoreProgram` AST and use the same semantic analyzer. They are two spellings of one language, not separate languages.
 
 ## Dot Syntax
 
@@ -19,7 +17,7 @@ A one-line program needs no wrapper or `main` block:
 .l "Hello world"
 ```
 
-A Dot Syntax file is treated as an implicit main program. The currently implemented commands are:
+A Dot Syntax file is treated as an implicit main program.
 
 | Command | Meaning | Example |
 |---|---|---|
@@ -30,9 +28,7 @@ A Dot Syntax file is treated as an implicit main program. The currently implemen
 | `.w` | While loop | `.w score < 5 { ... }` |
 | `.r` | Counted repeat loop | `.r 3 { ... }` |
 
-Assignment uses the same explicit update operator as Full Syntax: `name <- expression`. A simple statement ends with a line break or semicolon. Braces delimit blocks.
-
-Example:
+Assignment uses `name <- expression`. A simple statement ends with a line break or semicolon. Braces delimit blocks.
 
 ```apxl
 .v score = 0
@@ -54,7 +50,7 @@ Example:
 }
 ```
 
-Unknown Dot Syntax commands are parser errors. Commands such as `.i` (input), `.f` (function declaration), and `.m` (math) are not implemented in this parser version and must not be treated as supported syntax. Arithmetic is already available through normal expressions.
+Unknown Dot Syntax commands are parser errors. Commands such as `.i` (input), `.f` (function declaration), and `.m` are not implemented. Arithmetic uses ordinary expressions.
 
 ## Full Syntax
 
@@ -73,17 +69,9 @@ apolix "FirstProgram" {
 }
 ```
 
-A Full Syntax file contains exactly one `apolix` wrapper, a quoted program name, zero or more top-level functions, and exactly one `main` block. Function declarations may appear before or after `main`.
+A Full Syntax file contains one `apolix` wrapper, a quoted program name, zero or more top-level functions, and exactly one `main` block.
 
-## Full Syntax statements
-
-```apxl
-let label: Text := "immutable";
-var score: Int := 0;
-score <- score + 10;
-out(score);
-return score;
-```
+## Statements
 
 - `let name [: Type] := expression;` declares an immutable binding.
 - `var name [: Type] := expression;` declares a mutable binding.
@@ -94,6 +82,8 @@ return score;
 - `loop expression times { ... }` repeats a counted block.
 - `while expression { ... }` repeats while a condition is true.
 
+Dot Syntax `.v` is mutable, equivalent in intent to `var`. It infers the variable's type from its initial value. Full Syntax supports both `let` and `var`.
+
 ## Functions and types
 
 ```apxl
@@ -103,26 +93,33 @@ fn greet(name: Text) -> Unit {
 }
 ```
 
-Parameter types and return types are explicit. Primitive spellings currently recognized by the lexer are `Text`, `Int`, `Real`, `Bool`, `Byte`, and `Unit`. Local declaration types are optional so inference can be implemented by semantic analysis.
+Parameter and return types are explicit. Primitive types are `Text`, `Int`, `Real`, `Bool`, `Byte`, and `Unit`. Local declaration types may be inferred from initializers.
+
+## Initial semantic rules
+
+- Duplicate names in the same lexical scope are rejected; nested blocks may shadow outer names.
+- `let` bindings and function parameters are immutable; `var` bindings may be reassigned.
+- Assignments and function arguments require exact type matches; implicit lossy conversions are not performed.
+- `Int`, `Real`, and `Byte` are numeric. Mixed numeric expressions promote to `Real` if either operand is `Real`, otherwise to `Int`.
+- `+` accepts two numeric operands or two `Text` operands.
+- Logical operators require `Bool`; conditions require `Bool`; repeat counts require `Int`.
+- Equality requires matching operand types. Ordering comparisons accept matching numeric types or two `Text` values.
+- Functions may call functions declared later in the file.
+- Non-`Unit` functions must return a value on every statically recognized path. Loops do not count as guaranteed returns.
+- User-defined types are not available yet.
+
+These are the initial 0.2 rules and may be refined before the grammar is frozen.
 
 ## Expressions and precedence
 
-Supported literals: integer, real, string, `true`, and `false`. Expressions include names, function calls, parentheses, unary `+`, `-`, `not` / `!`, and binary operators.
+Supported literals: integer, real, string, `true`, and `false`. Expressions include names, named function calls, parentheses, unary `+`, `-`, `not` / `!`, and binary operators.
 
-From lowest to highest precedence:
+From lowest to highest precedence: `or`; `and`; equality; ordering comparisons; addition/subtraction; multiplication/division/remainder; calls and unary operators. Binary operators at the same level are left-associative.
 
-1. `or`
-2. `and`
-3. `==`, `!=`
-4. `<`, `<=`, `>`, `>=`
-5. `+`, `-`
-6. `*`, `/`, `%`
-7. function call and unary operators
+## APIs and implementation boundary
 
-Binary operators at the same level are left-associative.
+- `apolix_parser::parse_core(source)` parses Full Syntax or Dot Syntax.
+- `apolix_semantics::analyze_core(&program)` checks the core AST's names, scopes, mutability, types, function calls, conditions, loop counts, and return rules.
+- Legacy `parse` and `analyze` APIs remain available for v0.1.
 
-## Parser API and boundaries
-
-The parser crate exposes `parse_core(source)` for this grammar and retains `parse(source)` for the legacy v0.1 grammar. Both source styles feed the same `CoreProgram` AST.
-
-The parser only validates syntax. It does not execute code, type-check expressions, enforce variable mutability, or generate bytecode. Those are later compiler stages. Arrays, maps, records, indexing, member access, lambdas, async operations, and Web UI constructs are not included in this initial grammar.
+Semantic analysis does not execute code or generate bytecode. The CLI, compiler pipeline, bytecode VM, and runtime are still future work. Arrays, maps, records, indexing, member access, lambdas, async operations, and Web UI constructs are outside this initial grammar.

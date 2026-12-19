@@ -561,10 +561,10 @@ mod tests {
             r#"apolix "P" { main { out(1 + 2 * 3); } }"#,
         )
         .unwrap();
-        let S::Out { value: E::Call { arguments, .. }, .. } = &program.main[0] else {
-            panic!("output call expected");
+        let S::Out { value, .. } = &program.main[0] else {
+            panic!("output statement expected");
         };
-        let E::Binary { operator: B::Add, right, .. } = &arguments[0] else {
+        let E::Binary { operator: B::Add, right, .. } = value else {
             panic!("addition must be the root expression");
         };
         assert!(matches!(**right, E::Binary { operator: B::Multiply, .. }));

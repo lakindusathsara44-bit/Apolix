@@ -1,0 +1,12 @@
+[package]
+name = "apolix-semantics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+apolix-ast = { path = "../apolix-ast" }
+apolix-types = { path = "../apolix-types" }
+
+[lints]
+workspace = true

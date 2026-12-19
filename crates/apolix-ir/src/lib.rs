@@ -226,7 +226,7 @@ impl<'a> ProgramLowerer<'a> {
             builder.lower_parameters(&function.parameters);
             builder.lower_statements(&function.body);
             builder.finish_function();
-            self.errors.extend(builder.errors);
+            self.errors.append(&mut builder.errors);
             functions.push(builder.finish());
         }
 
@@ -241,13 +241,13 @@ impl<'a> ProgramLowerer<'a> {
         );
         main.lower_statements(&program.main);
         main.finish_main();
-        self.errors.extend(main.errors);
+        self.errors.append(&mut main.errors);
         let ir = IrProgram { name: program.name.clone(), functions, main: main.finish() };
         if !self.errors.is_empty() {
             return Err(std::mem::take(&mut self.errors));
         }
-        if let Err(mut validation_errors) = validate(&ir) {
-            return Err(validation_errors.drain(..).collect());
+        if let Err(validation_errors) = validate(&ir) {
+            return Err(validation_errors);
         }
         Ok(ir)
     }
@@ -693,6 +693,14 @@ mod tests {
         assert!(ir.main.blocks.len() >= 10);
         assert!(ir.main.blocks.iter().any(|block| matches!(&block.terminator, Some(Terminator::Branch { .. }))));
         assert!(ir.main.blocks.iter().any(|block| matches!(&block.terminator, Some(Terminator::Jump(_)))));
+    }
+
+    #[test]
+    fn preserves_functions_that_return_from_both_branches() {
+        let ir = compile_ir(r#"apolix "P" { fn choose(flag: Bool) -> Int { when flag { return 1; } else { return 2; } } main {} }"#);
+        assert!(ir.functions[0].blocks.iter().any(|block| {
+            block.terminator == Some(Terminator::Unreachable)
+        }));
     }
 
     #[test]

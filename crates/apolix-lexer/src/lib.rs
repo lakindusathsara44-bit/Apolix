@@ -332,7 +332,7 @@ impl<'a> Scanner<'a> {
         }
 
         let raw = &self.source[start.0..self.offset];
-        if raw.starts_with('_') || raw.ends_with('_') || raw.contains("__") {
+        if !valid_numeric_separators(raw) {
             self.error("numeric separators must appear between digits", start);
             return;
         }
@@ -394,6 +394,18 @@ impl<'a> Scanner<'a> {
         let ch = self.bump().expect("peek returned a character");
         self.error(format!("unexpected character {ch:?}"), start);
     }
+}
+
+fn valid_numeric_separators(raw: &str) -> bool {
+    let bytes = raw.as_bytes();
+    bytes.iter().enumerate().all(|(index, byte)| {
+        *byte != b'_' || (
+            index > 0
+                && index + 1 < bytes.len()
+                && bytes[index - 1].is_ascii_digit()
+                && bytes[index + 1].is_ascii_digit()
+        )
+    })
 }
 
 fn is_identifier_start(ch: char) -> bool {
@@ -517,5 +529,8 @@ mod tests {
     #[test]
     fn rejects_bad_numeric_separators() {
         assert!(lex("1__2").is_err());
+        assert!(lex("1_").is_err());
+        assert!(lex("1_.2").is_err());
+        assert!(lex("1._2").is_err());
     }
 }

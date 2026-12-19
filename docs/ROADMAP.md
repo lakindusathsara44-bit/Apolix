@@ -36,8 +36,10 @@ This is a plan, not a list of completed features.
 - [ ] Add responsive layout and accessibility validation.
 
 ## 0.2 — Execution
-- [ ] Typed IR.
+- [x] Initial typed IR lowering for core expressions, functions, branches, and loops.
+- [x] Initial IR structural validator for entry blocks, terminators, and control-flow targets.
 - [ ] Bytecode instruction set and file format.
+- [ ] IR value-definition/type verifier and full backend conformance checks.
 - [ ] Rust bytecode VM.
 - [ ] Interpreter mode.
 - [ ] Execution conformance tests.

@@ -628,7 +628,8 @@ impl<'a> FunctionBuilder<'a> {
         if then_reaches_join || else_reaches_join {
             self.switch_to(join_block);
         } else {
-            self.current_block_mut().terminator = Some(Terminator::Unreachable);
+            self.switch_to(join_block);
+            self.terminate(Terminator::Unreachable);
             self.switch_to(else_block);
         }
         let _ = span;

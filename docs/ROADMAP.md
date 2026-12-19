@@ -15,6 +15,7 @@ This is a plan, not a list of completed features.
 - [x] Add a separate 0.2 core-syntax AST model without breaking the v0.1 AST.
 - [x] Implement a separate 0.2 core-syntax parser API with initial conformance tests.
 - [x] Add compact Dot Syntax parsing for `.l`, `.v`, `.c`/`.e`, `.r`, and `.w`.
+- [x] Add the initial core semantic analyzer for scopes, mutability, inference, operators, calls, and returns.
 - [ ] Specify primitive types and numeric semantics.
 
 ## 0.1 — Frontend
@@ -23,7 +24,7 @@ This is a plan, not a list of completed features.
 - [x] Initial AST node model with source spans.
 - [x] Parser v0.1: project structure, declarations, assignments, display/return, conditionals, loops, functions, calls, and Pratt expressions.
 - [x] Parser unit tests for the hello program, precedence, nested blocks/functions, and malformed syntax.
-- [ ] Run CI on the latest frontend and semantic-analysis commits and review compiler diagnostics.
+- [ ] Expand core semantic conformance tests and refine diagnostics.
 - [x] Initial name resolution and static type checker (Semantic Analyzer v0.1).
 - [ ] Freeze grammar and diagnostic format.
 

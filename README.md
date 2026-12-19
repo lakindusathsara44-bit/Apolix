@@ -44,13 +44,16 @@
 - [Memory Model](docs/MEMORY_MODEL.md)
 - [Learning and Language Design Principles](docs/LEARNING_PRINCIPLES.md)
 - [Language Identity and Core Syntax Proposal](docs/LANGUAGE_IDENTITY.md)
+- [Core Syntax 0.2](docs/CORE_SYNTAX.md)
+- [Core AST and Parser](docs/CORE_AST.md)
 - [Development Roadmap](docs/ROADMAP.md)
 - [Apolix Web Design Proposal](docs/WEB_DESIGN.md)
 
 ## Development status
 
-- Lexer v0.1: implemented with token spans, lexical diagnostics, and unit tests.
-- Parser v0.1: initial AST and parser implementation with unit tests.
+- Lexer: v0.1 implementation plus initial 0.2 core tokens.
+- Parser v0.1: legacy grammar remains available through `parse`.
+- Parser 0.2: separate `parse_core` API and initial syntax tests; CI verification is pending.
 - Semantic Analyzer v0.1: initial scope, name, function, and static type checks with unit tests.
 - Apolix Web: design proposal only; no Web DSL parser or HTML/CSS generator exists yet.
 - Interpreter, bytecode VM, garbage collector, and LLVM backend remain unimplemented.

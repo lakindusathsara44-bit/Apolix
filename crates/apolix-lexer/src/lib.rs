@@ -323,11 +323,27 @@ impl<'a> Scanner<'a> {
         }
 
         let mut is_decimal = false;
-        if self.peek() == Some('.') && self.peek_next().is_some_and(|ch| ch.is_ascii_digit()) {
-            is_decimal = true;
-            self.bump();
-            while self.peek().is_some_and(|ch| ch.is_ascii_digit() || ch == '_') {
-                self.bump();
+        if self.peek() == Some('.') {
+            match self.peek_next() {
+                Some(ch) if ch.is_ascii_digit() => {
+                    is_decimal = true;
+                    self.bump();
+                    while self.peek().is_some_and(|ch| ch.is_ascii_digit() || ch == '_') {
+                        self.bump();
+                    }
+                }
+                // A separator immediately after the decimal point is almost
+                // certainly a malformed decimal (for example, 1._2). Consume
+                // the malformed numeric run so it produces one useful error.
+                Some('_') => {
+                    self.bump();
+                    while self.peek().is_some_and(|ch| ch.is_ascii_digit() || ch == '_') {
+                        self.bump();
+                    }
+                    self.error("numeric separators must appear between digits", start);
+                    return;
+                }
+                _ => {}
             }
         }
 

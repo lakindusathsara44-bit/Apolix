@@ -307,9 +307,7 @@ impl<'a> ProgramLowerer<'a> {
         if !self.errors.is_empty() {
             return Err(std::mem::take(&mut self.errors));
         }
-        if let Err(validation_errors) = validate(&ir) {
-            return Err(validation_errors);
-        }
+        validate(&ir)?;
         Ok(ir)
     }
 }
@@ -869,9 +867,7 @@ impl<'a> FunctionBuilder<'a> {
                 let result_type = IrType::from(&signature.return_type);
                 let mut values = Vec::with_capacity(arguments.len());
                 for argument in arguments {
-                    let Some((value, argument_type)) = self.lower_expression(argument) else {
-                        return None;
-                    };
+                    let (value, argument_type) = self.lower_expression(argument)?;
                     if argument_type == IrType::Unit {
                         self.error(
                             argument.span(),

@@ -2,7 +2,7 @@
 
 **Apolix** is an independent, general-purpose programming language designed around readable original syntax, static typing, functional and imperative programming, automatic memory management, and multiple execution modes.
 
-> **Current status:** early frontend implementation. Parser 0.2 accepts Full Syntax and compact Dot Syntax; the initial core semantic analyzer checks scopes, mutability, inferred types, expressions, function calls, and returns. The compiler pipeline, interpreter, bytecode VM, garbage collector, and LLVM backend are not yet complete.
+> **Current status:** early compiler frontend and initial typed IR implementation. Parser 0.2 accepts Full Syntax and compact Dot Syntax; core semantic analysis checks scopes, mutability, inferred types, expressions, function calls, and returns; `apolix-ir` lowers supported core programs into typed basic blocks. The IR is not yet connected to bytecode generation, the CLI, or an executable VM.
 
 ## Project decisions
 
@@ -46,6 +46,7 @@
 - [Language Identity and Core Syntax Proposal](docs/LANGUAGE_IDENTITY.md)
 - [Core Syntax 0.2](docs/CORE_SYNTAX.md)
 - [Core AST and Parser](docs/CORE_AST.md)
+- [Typed IR 0.1](docs/IR_SPEC.md)
 - [Development Roadmap](docs/ROADMAP.md)
 - [Apolix Web Design Proposal](docs/WEB_DESIGN.md)
 
@@ -56,8 +57,9 @@
 - Parser 0.2: `parse_core` supports the full block syntax and compact Dot Syntax; focused tests cover both.
 - Semantic Analyzer v0.1: legacy AST checks remain available through `analyze`.
 - Semantic Analyzer 0.2: `analyze_core` checks the new AST, including Dot Syntax, with initial scope, mutability, inference, expression, function, and return checks.
+- Typed IR 0.1: `lower` converts semantically checked core programs into typed virtual values, local slots, functions, and control-flow basic blocks; `validate` checks initial structural invariants.
 - Apolix Web: design proposal only; no Web DSL parser or HTML/CSS generator exists yet.
-- Interpreter, bytecode VM, garbage collector, and LLVM backend remain unimplemented.
+- Bytecode generation, CLI integration, interpreter, bytecode VM, garbage collector, and LLVM backend remain unimplemented.
 
 See [ROADMAP.md](docs/ROADMAP.md). The current parser is not an executable compiler.
 

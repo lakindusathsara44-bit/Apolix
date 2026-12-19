@@ -30,9 +30,11 @@ This document describes the lexical behavior implemented in `crates/apolix-lexer
 
 ## 4. Keywords
 
-The following lowercase words are reserved:
+The current v0.1 lexer reserves the legacy words below. The lexer also recognizes the proposed Apolix core keywords and capitalized primitive type names:
 
 ```text
+apolix main let var fn return out else loop
+Text Int Real Bool
 project begin finish define change as constant produces give display
 text integer decimal boolean byte unit
 true false null
@@ -44,6 +46,8 @@ attempt recover error endattempt
 allow verify require
 and or not
 ```
+
+The capitalized spellings `Text`, `Int`, `Real`, and `Bool` are distinct reserved type names for the proposed core syntax. `Byte` and `Unit` remain part of the legacy token set and their final spelling is still under review.
 
 A reserved word cannot be used as an ordinary identifier.
 
@@ -88,6 +92,7 @@ String contents are decoded by the lexer. Unicode characters are preserved. Unkn
 +  -  *  /  %
 =  ==  !  !=
 <  <=  >  >=
+:=  <-  ->
 ```
 
 The lexer recognizes operators only; precedence and associativity are defined by the parser/grammar specification.
@@ -96,7 +101,7 @@ The lexer recognizes operators only; precedence and associativity are defined by
 
 ```text
 ( )  [ ]  { }
-,  :  .
+,  :  .  ;
 ```
 
 ## 9. Error behavior
@@ -115,7 +120,7 @@ Examples of errors:
 The Rust crate exposes:
 
 - `lex(source: &str) -> Result<Vec<Token>, Vec<LexError>>`
-- `TokenKind`
+- `TokenKind` (including the proposed core-syntax keywords and operators `:=`, `<-`, and `->`)
 - `Token`
 - `Span`
 - `LexError`

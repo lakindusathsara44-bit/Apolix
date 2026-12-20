@@ -232,6 +232,14 @@ impl W {
                 self.u8(6);
                 self.value(*value)
             }
+            BytecodeOperation::ToText {
+                destination,
+                operand,
+            } => {
+                self.u8(7);
+                self.value(*destination);
+                self.value(*operand);
+            }
         }
         Ok(())
     }
@@ -519,6 +527,10 @@ impl<'a> R<'a> {
                 }
             }
             6 => BytecodeOperation::Output { value: self.vid()? },
+            7 => BytecodeOperation::ToText {
+                destination: self.vid()?,
+                operand: self.vid()?,
+            },
             _ => return Err(err("unknown APXB instruction tag")),
         })
     }
@@ -589,7 +601,7 @@ pub fn decode(bytes: &[u8]) -> Result<BytecodeProgram, Vec<BytecodeError>> {
         return Err(vec![err("invalid APXB magic")]);
     }
     let version = u16::from_le_bytes(bytes[4..6].try_into().expect("header length checked"));
-    if version != BYTECODE_VERSION {
+    if !(MIN_BYTECODE_VERSION..=BYTECODE_VERSION).contains(&version) {
         return Err(vec![err(format!("unsupported APXB version {version}"))]);
     }
     if u16::from_le_bytes(bytes[6..8].try_into().expect("header length checked")) != 0 {
@@ -681,12 +693,33 @@ mod tests {
         *crc.last_mut().unwrap() ^= 1;
         assert!(decode(&crc).is_err());
         let mut ver = b.clone();
-        ver[4] = 2;
+        ver[4] = 3;
         assert!(decode(&ver).is_err());
         let mut flags = b;
         flags[6] = 1;
         assert!(decode(&flags).is_err())
     }
+    #[test]
+    fn to_text_operation_round_trips_in_apxb_v2() {
+        let ast = parse_core(r#"apolix "ToText" { main { out(to_text(7)); } }"#).expect("parse");
+        let sem = analyze_core(&ast).expect("semantic");
+        let ir = apolix_ir::lower(&ast, &sem).expect("IR");
+        let program = crate::lower(&ir).expect("bytecode");
+        assert_eq!(program.version, 2);
+        let bytes = encode(&program).expect("encode");
+        assert_eq!(decode(&bytes).expect("decode"), program);
+    }
+
+    #[test]
+    fn apxb_v1_cannot_contain_v2_operations() {
+        let ast = parse_core(r#"apolix "ToText" { main { out(to_text(7)); } }"#).expect("parse");
+        let sem = analyze_core(&ast).expect("semantic");
+        let ir = apolix_ir::lower(&ast, &sem).expect("IR");
+        let mut program = crate::lower(&ir).expect("bytecode");
+        program.version = 1;
+        assert!(crate::verify(&program).is_err());
+    }
+
     #[test]
     fn file_round_trip() {
         let p = sample();

@@ -4,7 +4,7 @@
 //! and the types of expressions. It deliberately does not execute programs.
 
 mod core;
-pub use core::{CoreFunctionSignature, CoreSemanticModel, analyze_core};
+pub use core::{BUILTIN_TO_TEXT, CoreFunctionSignature, CoreSemanticModel, analyze_core};
 
 use apolix_ast::{
     BinaryOperator as B, Expression as E, Program, Statement as S, TypeName as T,

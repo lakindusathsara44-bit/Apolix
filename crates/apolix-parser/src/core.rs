@@ -380,15 +380,39 @@ impl CoreParser {
                 }
             }
             K::Identifier(_) => {
-                let (name, start) = self.identifier("expected variable name")?;
-                self.expected(K::Update, "expected '<-' for assignment");
-                let value = self.expression(0)?;
-                let end = value.span();
+                let target = self.expression(0)?;
+                if self.eat(&K::Update) {
+                    let (name, start) = match target {
+                        E::Identifier(name, start) => (name, start),
+                        other => {
+                            self.error(
+                                other.span(),
+                                "only a variable name can be assigned with '<-'",
+                            );
+                            return None;
+                        }
+                    };
+                    let value = self.expression(0)?;
+                    let end = value.span();
+                    self.statement_end();
+                    return Some(S::Assign {
+                        name,
+                        value,
+                        span: join(start, end),
+                    });
+                }
+                if !matches!(&target, E::Call { .. }) {
+                    self.error(
+                        target.span(),
+                        "expected '<-' for assignment or a function call",
+                    );
+                    return None;
+                }
+                let span = target.span();
                 self.statement_end();
-                Some(S::Assign {
-                    name,
-                    value,
-                    span: join(start, end),
+                Some(S::Expression {
+                    value: target,
+                    span,
                 })
             }
             K::Out => {

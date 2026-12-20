@@ -1,4 +1,4 @@
-# Apolix Bytecode and APXB File Format 0.1
+# Apolix Bytecode and APXB File Format 0.2
 
 **Status:** typed bytecode lowering, structural verification, binary encoding/decoding, and file helpers are implemented. VM execution and CLI integration are not implemented.
 
@@ -11,7 +11,7 @@ The bytecode crate accepts IR only after structural validation. Lowering preserv
 ## Public API
 
 ```rust
-pub const BYTECODE_VERSION: u16 = 1;
+pub const BYTECODE_VERSION: u16 = 2;
 pub const BYTECODE_MAGIC: [u8; 4] = *b"APXB";
 
 pub fn lower(program: &IrProgram) -> Result<BytecodeProgram, Vec<BytecodeError>>;
@@ -50,8 +50,8 @@ CRC-32 detects accidental corruption; it is **not** a cryptographic signature an
 
 ## Current boundaries
 
-- The format is versioned but still an initial 0.1 design; future incompatible changes require a new version or explicit migration policy.
-- No VM, interpreter, CLI integration, optimizer, or full SSA dominance verifier.
+- APXB 0.2 adds the `ToText` operation. The decoder continues to accept APXB 0.1 files that do not contain version-0.2 operations. Encoders emit version 0.2.
+- The bytecode VM and CLI execution path are implemented. Full SSA dominance and reachability verification remain in progress; no optimizer exists.
 - No arrays, records, closures, exceptions, async, or Web instructions.
 
-The next milestone is the Apolix Virtual Machine and a compiler/CLI pipeline that can create and execute validated bytecode.
+The next milestone is complete SSA dominance, CFG reachability, and resource-bound verification.

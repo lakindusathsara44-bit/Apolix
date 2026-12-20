@@ -198,6 +198,11 @@ pub enum CoreStatement {
         value: CoreExpression,
         span: Span,
     },
+    /// A function call used as a statement; its result, if any, is discarded.
+    Expression {
+        value: CoreExpression,
+        span: Span,
+    },
     Return {
         value: Option<CoreExpression>,
         span: Span,

@@ -288,7 +288,10 @@ fn execute(
                 span,
             }));
         }
-        BytecodeOperation::ToText { destination, operand } => {
+        BytecodeOperation::ToText {
+            destination,
+            operand,
+        } => {
             let value = read_register(frame, *operand, span)?;
             write_register(frame, *destination, Value::Text(display_value(&value)));
         }

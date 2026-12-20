@@ -908,7 +908,10 @@ impl<'a> FunctionBuilder<'a> {
     /// Records an internal lowering error instead of panicking. The placeholder
     /// value is never used because `lower` returns the recorded errors.
     fn missing_value(&mut self, span: Span, what: &str) -> ValueId {
-        self.error(span, format!("internal compiler error: {what} was not emitted into an open block"));
+        self.error(
+            span,
+            format!("internal compiler error: {what} was not emitted into an open block"),
+        );
         ValueId(0)
     }
 }

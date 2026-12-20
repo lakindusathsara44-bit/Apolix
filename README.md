@@ -2,7 +2,7 @@
 
 **Apolix** is an independent, general-purpose programming language designed around readable original syntax, static typing, functional and imperative programming, automatic memory management, and multiple execution modes.
 
-> **Current status:** early compiler frontend and initial typed IR implementation. Parser 0.2 accepts Full Syntax and compact Dot Syntax; core semantic analysis checks scopes, mutability, inferred types, expressions, function calls, and returns; `apolix-ir` lowers supported core programs into typed basic blocks. The IR is not yet connected to bytecode generation, the CLI, or an executable VM.
+> **Current status:** early compiler frontend, typed IR, and initial in-memory bytecode implementation. Parser 0.2 accepts Full Syntax and compact Dot Syntax; core semantic analysis checks scopes, mutability, inferred types, expressions, function calls, and returns; `apolix-ir` lowers supported core programs into typed basic blocks; `apolix-bytecode` translates that IR into versioned bytecode structures and verifies basic register, local, call, and control-flow invariants. Bytecode is not yet serialized to `.apxb` files and cannot yet be executed by a VM.
 
 ## Project decisions
 
@@ -11,7 +11,7 @@
 - **Implementation language:** Rust
 - **License:** Apache-2.0
 - **Source extension:** `.apxl`
-- **Bytecode extension:** `.apxb` (format to be specified before implementation)
+- **Bytecode extension:** `.apxb` (reserved; binary container/serializer not implemented)
 - **Project configuration:** `apolix.toml` (schema to be specified)
 - **CLI:** `apolix`
 - **Initial execution target:** custom Apolix bytecode virtual machine
@@ -57,9 +57,9 @@
 - Parser 0.2: `parse_core` supports the full block syntax and compact Dot Syntax; focused tests cover both.
 - Semantic Analyzer v0.1: legacy AST checks remain available through `analyze`.
 - Semantic Analyzer 0.2: `analyze_core` checks the new AST, including Dot Syntax, with initial scope, mutability, inference, expression, function, and return checks.
-- Typed IR 0.1: `lower` converts semantically checked core programs into typed virtual values, local slots, functions, and control-flow basic blocks; `validate` checks initial structural invariants.
+- Typed IR 0.1: `lower` converts semantically checked core programs into typed virtual values, local slots, functions, and control-flow basic blocks; `validate` checks initial structural invariants.\n- Bytecode 0.1: `apolix-bytecode::lower` translates validated IR into a version-1 in-memory bytecode model; `verify` checks core structural, register, local, call, and control-flow invariants.
 - Apolix Web: design proposal only; no Web DSL parser or HTML/CSS generator exists yet.
-- Bytecode generation, CLI integration, interpreter, bytecode VM, garbage collector, and LLVM backend remain unimplemented.
+- Binary `.apxb` serialization, full SSA dominance verification, CLI integration, interpreter, bytecode VM, garbage collector, and LLVM backend remain unimplemented.
 
 See [ROADMAP.md](docs/ROADMAP.md). The current parser is not an executable compiler.
 

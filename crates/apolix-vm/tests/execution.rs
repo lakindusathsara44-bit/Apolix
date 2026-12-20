@@ -218,3 +218,106 @@ fn to_text_rejects_wrong_argument_count() {
             .any(|error| error.message.contains("expects 1"))
     );
 }
+
+#[test]
+fn operator_precedence_and_grouping_are_stable() {
+    let source = r#"apolix "Precedence" {
+        main {
+            out(2 + 3 * 4);
+            out((2 + 3) * 4);
+            out(true or false and false);
+            out(not false and true);
+        }
+    }"#;
+    assert_eq!(output_of(source), "14\n20\ntrue\ntrue\n");
+}
+
+#[test]
+fn dot_syntax_accepts_shared_core_statements_and_compact_commands() {
+    let source = r#".v count = 0
+let label: Text := "done"
+while count < 2 {
+    out(count)
+    count <- count + 1
+}
+.c count == 2 {
+    .l label
+}
+.e {
+    .l "unexpected"
+}
+"#;
+    assert_eq!(output_of(source), "0\n1\ndone\n");
+}
+
+#[test]
+fn explicit_types_and_exact_assignment_compatibility_are_enforced() {
+    let source = r#"apolix "Typed" {
+        main {
+            let count: Int := 1;
+            var total: Real := 2.5;
+            total <- total + count;
+            out(total);
+        }
+    }"#;
+    assert_eq!(output_of(source), "3.5\n");
+
+    let errors =
+        apolix_compiler::check(r#"apolix "Mismatch" { main { let count: Int := true; } }"#)
+            .expect_err("Bool must not be assigned to Int");
+    assert!(
+        errors
+            .iter()
+            .any(|error| error.message == "initializer has type Bool; expected Int"),
+        "unexpected diagnostics: {errors:?}"
+    );
+}
+
+#[test]
+fn parser_requires_statement_separators() {
+    let errors = apolix_compiler::check(r#"apolix "Separator" { main { out(1) out(2); } }"#)
+        .expect_err("adjacent statements without a separator must be rejected");
+    assert!(
+        errors
+            .iter()
+            .any(|error| { error.message == "expected ';' or a line break after statement" }),
+        "unexpected diagnostics: {errors:?}"
+    );
+}
+
+#[test]
+fn unsupported_null_literal_is_rejected_by_the_parser() {
+    let errors = apolix_compiler::check(r#"apolix "Null" { main { out(null); } }"#)
+        .expect_err("null is tokenized but is not a supported core expression");
+    assert!(
+        errors
+            .iter()
+            .any(|error| error.message == "expected expression"),
+        "unexpected diagnostics: {errors:?}"
+    );
+}
+
+#[test]
+fn unknown_named_types_are_rejected_semantically() {
+    let errors =
+        apolix_compiler::check(r#"apolix "NamedType" { main { let value: Customer := 1; } }"#)
+            .expect_err("user-defined types are not implemented");
+    assert!(
+        errors
+            .iter()
+            .any(|error| error.message.contains("unknown type 'Customer'")),
+        "unexpected diagnostics: {errors:?}"
+    );
+}
+
+#[test]
+fn return_is_rejected_outside_a_function() {
+    let errors = apolix_compiler::check(r#"apolix "Return" { main { return 1; } }"#)
+        .expect_err("return is only valid inside a function");
+    assert!(
+        errors
+            .iter()
+            .any(|error| error.message == "'return' can only be used inside a function"),
+        "unexpected diagnostics: {errors:?}"
+    );
+}

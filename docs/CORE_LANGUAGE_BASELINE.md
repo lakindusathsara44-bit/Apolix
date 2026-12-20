@@ -148,7 +148,7 @@ Static rules in the current core analyzer:
 - `+` supports numeric addition or `Text` concatenation.
 - Logical operators require `Bool`; conditions require `Bool`; repeat counts require `Int`.
 - Equality requires matching types. Ordering supports matching numeric types or two `Text` values.
-- `null` is lexed by the lexer but is rejected by core semantic analysis. Nullable/optional types are not implemented.
+- `null` is recognized by the lexer, but the core parser does not accept it as an expression and reports a syntax error. Nullable/optional types are not implemented.
 - Type inference currently covers local declarations from their initializer. General generic inference and inferred function signatures are not implemented.
 - Assignment, initializer, argument, and return compatibility currently requires exact type equality; mixed numeric operands are promoted for arithmetic, but there is no general implicit numeric conversion at binding boundaries.
 

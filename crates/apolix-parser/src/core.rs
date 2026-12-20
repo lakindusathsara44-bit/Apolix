@@ -401,7 +401,7 @@ impl CoreParser {
                         span: join(start, end),
                     });
                 }
-                if !matches!(target, E::Call { .. }) {
+                if !matches!(&target, E::Call { .. }) {
                     self.error(
                         target.span(),
                         "expected '<-' for assignment or a function call",

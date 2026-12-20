@@ -578,8 +578,9 @@ impl<'a> Scanner<'a> {
 
     fn unexpected_character(&mut self) {
         let start = self.mark();
-        let ch = self.bump().expect("peek returned a character");
-        self.error(format!("unexpected character {ch:?}"), start);
+        if let Some(ch) = self.bump() {
+            self.error(format!("unexpected character {ch:?}"), start);
+        }
     }
 }
 

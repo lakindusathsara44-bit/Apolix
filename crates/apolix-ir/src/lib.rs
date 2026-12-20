@@ -118,6 +118,8 @@ pub enum InstructionKind {
         arguments: Vec<ValueId>,
     },
     Output(ValueId),
+    /// Converts a scalar value to its Text representation.
+    ToText(ValueId),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

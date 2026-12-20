@@ -1,6 +1,6 @@
 # Runtime Semantics (VM 0.2)
 
-**Status:** implementation notes for the in-memory bytecode VM in `apolix-vm`. These choices fill gaps that the language specification does not yet define. They may change before the grammar and type system are frozen.
+**Status:** implementation-aligned runtime contract for the in-memory bytecode VM in `apolix-vm`. This document describes current VM behavior, not a stable 1.0 guarantee. The [Core Language Baseline 0.2](CORE_LANGUAGE_BASELINE.md) is the source-language reference; this document supplies VM-level detail.
 
 ## Execution
 
@@ -17,7 +17,8 @@
 - When an `Int` and a `Real` meet in an arithmetic operator, the operation is performed on `Real`.
 - `Real` division or remainder by zero is a runtime error. A `Real` result that is not finite is a runtime error.
 - `Text` supports `+` (concatenation) and ordering comparisons. Ordering follows Unicode code point order.
-- `Bool` supports `and`, `or`, and equality. Both operands of `and` and `or` are always evaluated.
+- `Bool` supports unary `not` / `!`, `and`, `or`, and equality. Both operands of `and` and `or` are always evaluated; neither operator short-circuits.
+- The built-in `to_text(value)` converts one `Int`, `Real`, `Bool`, or `Text` value to `Text`.
 
 ## Output
 

@@ -676,6 +676,17 @@ mod tests {
         assert_eq!(decode(&b).expect("decode"), p)
     }
     #[test]
+    fn decodes_apxb_v1_programs_without_v2_operations() {
+        let mut program = sample();
+        program.version = 1;
+        let mut bytes = encode(&program).expect("encode compatible program");
+        bytes[4..6].copy_from_slice(&1u16.to_le_bytes());
+        let decoded = decode(&bytes).expect("APXB 0.1 remains readable");
+        assert_eq!(decoded.version, 1);
+        assert_eq!(decoded, program);
+    }
+
+    #[test]
     fn rejects_bad_magic_truncation_and_trailing_data() {
         let b = encode(&sample()).unwrap();
         let mut bad = b.clone();

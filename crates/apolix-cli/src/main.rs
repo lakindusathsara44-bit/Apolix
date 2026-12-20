@@ -137,6 +137,9 @@ fn report_diagnostics(path: &str, source: &str, diagnostics: &[Diagnostic]) -> E
 /// Tabs before the caret are kept so the caret aligns in terminals. Returns None if the position is out of range.
 fn snippet_lines(source: &str, line: usize, column: usize) -> Option<(String, String)> {
     let text = source.lines().nth(line.checked_sub(1)?)?;
+    if column == 0 || column > text.chars().count() + 1 {
+        return None;
+    }
     let mut marker = String::new();
     let mut count = 0;
     for character in text.chars() {
@@ -194,6 +197,8 @@ mod tests {
     fn snippet_lines_returns_none_for_out_of_range_positions() {
         assert_eq!(snippet_lines("one", 0, 1), None);
         assert_eq!(snippet_lines("one", 2, 1), None);
+        assert_eq!(snippet_lines("one", 1, 0), None);
+        assert_eq!(snippet_lines("one", 1, 5), None);
     }
 
     struct BrokenPipe;

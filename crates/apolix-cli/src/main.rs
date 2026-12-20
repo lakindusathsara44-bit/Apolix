@@ -9,6 +9,40 @@ use std::process::ExitCode;
 
 const USAGE: &str = "usage: apolix check <file.apxl>\n       apolix run <file.apxl>";
 
+/// Wraps a writer and treats a closed pipe (BrokenPipe) as a normal end of output.
+struct PipeTolerantWriter<W: std::io::Write> {
+    inner: W,
+    pipe_closed: bool,
+}
+
+impl<W: std::io::Write> std::io::Write for PipeTolerantWriter<W> {
+    fn write(&mut self, buffer: &[u8]) -> std::io::Result<usize> {
+        if self.pipe_closed {
+            return Ok(buffer.len());
+        }
+        match self.inner.write(buffer) {
+            Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => {
+                self.pipe_closed = true;
+                Ok(buffer.len())
+            }
+            other => other,
+        }
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        if self.pipe_closed {
+            return Ok(());
+        }
+        match self.inner.flush() {
+            Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => {
+                self.pipe_closed = true;
+                Ok(())
+            }
+            other => other,
+        }
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -47,7 +81,7 @@ fn check_file(path: &str) -> ExitCode {
             println!("{path}: ok");
             ExitCode::SUCCESS
         }
-        Err(diagnostics) => report_diagnostics(path, &diagnostics),
+        Err(diagnostics) => report_diagnostics(path, &source, &diagnostics),
     }
 }
 
@@ -58,21 +92,27 @@ fn run_file(path: &str) -> ExitCode {
     };
     let program = match apolix_compiler::compile(&source) {
         Ok(program) => program,
-        Err(diagnostics) => return report_diagnostics(path, &diagnostics),
+        Err(diagnostics) => return report_diagnostics(path, &source, &diagnostics),
     };
 
     let stdout = std::io::stdout();
-    let mut output = stdout.lock();
+    let mut output = PipeTolerantWriter {
+        inner: stdout.lock(),
+        pipe_closed: false,
+    };
     let result = apolix_vm::run(&program, &mut output);
     let flushed = output.flush();
     match (result, flushed) {
         (Ok(()), Ok(())) => ExitCode::SUCCESS,
         (Err(error), _) => {
             match error.span {
-                Some(span) => eprintln!(
-                    "{path}:{}:{}: runtime error: {}",
-                    span.line, span.column, error.message
-                ),
+                Some(span) => {
+                    eprintln!(
+                        "{path}:{}:{}: runtime error: {}",
+                        span.line, span.column, error.message
+                    );
+                    print_snippet(&source, span.line, span.column);
+                }
                 None => eprintln!("{path}: runtime error: {}", error.message),
             }
             ExitCode::FAILURE
@@ -84,17 +124,52 @@ fn run_file(path: &str) -> ExitCode {
     }
 }
 
-fn report_diagnostics(path: &str, diagnostics: &[Diagnostic]) -> ExitCode {
+fn report_diagnostics(path: &str, source: &str, diagnostics: &[Diagnostic]) -> ExitCode {
     for diagnostic in diagnostics {
         eprintln!("{path}:{diagnostic}");
+        print_snippet(source, diagnostic.line, diagnostic.column);
     }
     eprintln!("{} error(s) found", diagnostics.len());
     ExitCode::FAILURE
 }
 
+/// Returns the source line at `line` (1-based) and a marker line whose caret sits under `column` (1-based).
+/// Tabs before the caret are kept so the caret aligns in terminals. Returns None if the position is out of range.
+fn snippet_lines(source: &str, line: usize, column: usize) -> Option<(String, String)> {
+    let text = source.lines().nth(line.checked_sub(1)?)?;
+    if column == 0 || column > text.chars().count() + 1 {
+        return None;
+    }
+    let mut marker = String::new();
+    let mut count = 0;
+    for character in text.chars() {
+        if count + 1 >= column {
+            break;
+        }
+        marker.push(if character == '\t' { '\t' } else { ' ' });
+        count += 1;
+    }
+    while count + 1 < column {
+        marker.push(' ');
+        count += 1;
+    }
+    marker.push('^');
+    Some((text.to_owned(), marker))
+}
+
+/// Prints the snippet for a position to stderr, indented by four spaces. Prints nothing if the position is out of range.
+fn print_snippet(source: &str, line: usize, column: usize) {
+    if let Some((text, marker)) = snippet_lines(source, line, column) {
+        eprintln!("    {text}");
+        eprintln!("    {marker}");
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use super::{snippet_lines, PipeTolerantWriter};
     use apolix_compiler::check;
+    use std::io::{self, Write};
 
     #[test]
     fn valid_program_checks_clean() {
@@ -108,5 +183,44 @@ mod tests {
             diagnostics[0].to_string(),
             "1:4: error: undefined variable 'missing'"
         );
+    }
+
+    #[test]
+    fn snippet_lines_preserves_tabs_before_the_caret() {
+        assert_eq!(
+            snippet_lines("\tname", 1, 2),
+            Some(("\tname".to_owned(), "\t^".to_owned()))
+        );
+    }
+
+    #[test]
+    fn snippet_lines_returns_none_for_out_of_range_positions() {
+        assert_eq!(snippet_lines("one", 0, 1), None);
+        assert_eq!(snippet_lines("one", 2, 1), None);
+        assert_eq!(snippet_lines("one", 1, 0), None);
+        assert_eq!(snippet_lines("one", 1, 5), None);
+    }
+
+    struct BrokenPipe;
+
+    impl Write for BrokenPipe {
+        fn write(&mut self, _buffer: &[u8]) -> io::Result<usize> {
+            Err(io::ErrorKind::BrokenPipe.into())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Err(io::ErrorKind::BrokenPipe.into())
+        }
+    }
+
+    #[test]
+    fn pipe_tolerant_writer_treats_broken_pipe_as_success() {
+        let mut writer = PipeTolerantWriter {
+            inner: BrokenPipe,
+            pipe_closed: false,
+        };
+        assert_eq!(writer.write(b"output").unwrap(), 6);
+        assert!(writer.flush().is_ok());
+        assert_eq!(writer.write(b"more").unwrap(), 4);
     }
 }

@@ -212,5 +212,9 @@ fn to_text_converts_all_supported_scalar_values() {
 fn to_text_rejects_wrong_argument_count() {
     let errors = apolix_compiler::compile("apolix \"Bad\" { main { out(to_text(1, 2)); } }")
         .expect_err("to_text accepts exactly one argument");
-    assert!(errors.iter().any(|error| error.message.contains("expects 1")));
+    assert!(
+        errors
+            .iter()
+            .any(|error| error.message.contains("expects 1"))
+    );
 }

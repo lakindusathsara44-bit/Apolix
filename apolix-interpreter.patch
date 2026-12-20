@@ -1,0 +1,1474 @@
+diff -ruN orig/Apolix-main/README.md apolix_upload/Apolix-main/README.md
+--- orig/Apolix-main/README.md	2026-12-20 11:24:29.000000000 +0530
++++ apolix_upload/Apolix-main/README.md	2026-12-20 11:48:10.977850920 +0530
+@@ -2,7 +2,7 @@
+ 
+ **Apolix** is an independent, general-purpose programming language designed around readable original syntax, static typing, functional and imperative programming, automatic memory management, and multiple execution modes.
+ 
+-> **Current status:** early compiler frontend, typed IR, and initial in-memory bytecode implementation. Parser 0.2 accepts Full Syntax and compact Dot Syntax; core semantic analysis checks scopes, mutability, inferred types, expressions, function calls, and returns; `apolix-ir` lowers supported core programs into typed basic blocks; `apolix-bytecode` translates that IR into versioned bytecode structures and verifies basic register, local, call, and control-flow invariants. Bytecode is not yet serialized to `.apxb` files and cannot yet be executed by a VM.
++> **Current status:** early compiler frontend, typed IR, and initial in-memory bytecode implementation. Parser 0.2 accepts Full Syntax and compact Dot Syntax; core semantic analysis checks scopes, mutability, inferred types, expressions, function calls, and returns; `apolix-ir` lowers supported core programs into typed basic blocks; `apolix-bytecode` translates that IR into versioned bytecode structures and verifies basic register, local, call, and control-flow invariants. Bytecode is not yet serialized to `.apxb` files. The bytecode VM executes programs in memory, and `apolix run <file>` runs them.
+ 
+ ## Project decisions
+ 
+@@ -57,9 +57,11 @@
+ - Parser 0.2: `parse_core` supports the full block syntax and compact Dot Syntax; focused tests cover both.
+ - Semantic Analyzer v0.1: legacy AST checks remain available through `analyze`.
+ - Semantic Analyzer 0.2: `analyze_core` checks the new AST, including Dot Syntax, with initial scope, mutability, inference, expression, function, and return checks.
+-- Typed IR 0.1: `lower` converts semantically checked core programs into typed virtual values, local slots, functions, and control-flow basic blocks; `validate` checks initial structural invariants.\n- Bytecode 0.1: `apolix-bytecode::lower` translates validated IR into a version-1 in-memory bytecode model; `verify` checks core structural, register, local, call, and control-flow invariants.
++- Typed IR 0.1: `lower` converts semantically checked core programs into typed virtual values, local slots, functions, and control-flow basic blocks; `validate` checks initial structural invariants.
++- Bytecode 0.1: `apolix-bytecode::lower` translates validated IR into a version-1 in-memory bytecode model; `verify` checks core structural, register, local, call, and control-flow invariants.
+ - Apolix Web: design proposal only; no Web DSL parser or HTML/CSS generator exists yet.
+-- Binary `.apxb` serialization, full SSA dominance verification, CLI integration, interpreter, bytecode VM, garbage collector, and LLVM backend remain unimplemented.
++- CLI: `apolix check <file>` checks a source file; `apolix run <file>` executes it through the bytecode VM. Runtime semantics are described in [Runtime Semantics](docs/RUNTIME_SEMANTICS.md).
++- Binary `.apxb` serialization, full SSA dominance verification, garbage collector, and LLVM backend remain unimplemented.
+ 
+ See [ROADMAP.md](docs/ROADMAP.md). The current parser is not an executable compiler.
+ 
+diff -ruN orig/Apolix-main/crates/apolix-bytecode/src/lib.rs apolix_upload/Apolix-main/crates/apolix-bytecode/src/lib.rs
+--- orig/Apolix-main/crates/apolix-bytecode/src/lib.rs	2026-12-20 11:24:29.000000000 +0530
++++ apolix_upload/Apolix-main/crates/apolix-bytecode/src/lib.rs	2026-12-20 11:36:23.489790584 +0530
+@@ -4,8 +4,8 @@
+ //! and VM execution are separate milestones and are not provided here.
+ 
+ use apolix_ir::{
+-    BinaryOperator, BlockId, Constant, FunctionId, InstructionKind, IrFunction, IrProgram, IrType,
+-    LocalId, Terminator, UnaryOperator, ValueId, validate as validate_ir,
++    BinaryOperator, BlockId, Constant, FunctionId, Instruction, InstructionKind, IrFunction,
++    IrProgram, IrType, LocalId, Terminator, UnaryOperator, ValueId, validate as validate_ir,
+ };
+ use apolix_lexer::Span;
+ use std::collections::{HashMap, HashSet};
+@@ -132,18 +132,52 @@
+             })
+             .collect::<Vec<_>>()
+     })?;
++
++    let mut errors = Vec::new();
++    let mut functions = Vec::with_capacity(program.functions.len());
++    for function in &program.functions {
++        match lower_function(function) {
++            Ok(lowered) => functions.push(lowered),
++            Err(mut function_errors) => errors.append(&mut function_errors),
++        }
++    }
++    let main = match lower_function(&program.main) {
++        Ok(lowered) => Some(lowered),
++        Err(mut main_errors) => {
++            errors.append(&mut main_errors);
++            None
++        }
++    };
++    let (Some(main), true) = (main, errors.is_empty()) else {
++        return Err(errors);
++    };
++
+     let result = BytecodeProgram {
+         version: BYTECODE_VERSION,
+         name: program.name.clone(),
+-        functions: program.functions.iter().map(lower_function).collect(),
+-        main: lower_function(&program.main),
++        functions,
++        main,
+     };
+     verify(&result)?;
+     Ok(result)
+ }
+ 
+-fn lower_function(f: &IrFunction) -> BytecodeFunction {
+-    BytecodeFunction {
++fn lower_function(f: &IrFunction) -> Result<BytecodeFunction, Vec<BytecodeError>> {
++    let mut errors = Vec::new();
++    let blocks: Vec<BytecodeBlock> = f
++        .blocks
++        .iter()
++        .map(|b| BytecodeBlock {
++            id: b.id,
++            instructions: lower_instructions(&b.instructions, &mut errors),
++            terminator: b.terminator.as_ref().map(lower_terminator),
++        })
++        .collect();
++    if !errors.is_empty() {
++        return Err(errors);
++    }
++
++    Ok(BytecodeFunction {
+         id: f.id,
+         name: f.name.clone(),
+         parameters: f
+@@ -169,35 +203,47 @@
+                 span: l.span,
+             })
+             .collect(),
+-        blocks: f
+-            .blocks
+-            .iter()
+-            .map(|b| BytecodeBlock {
+-                id: b.id,
+-                instructions: b
+-                    .instructions
+-                    .iter()
+-                    .map(|i| BytecodeInstruction {
+-                        operation: lower_operation(&i.kind, i.result),
+-                        span: i.span,
+-                    })
+-                    .collect(),
+-                terminator: b.terminator.as_ref().map(lower_terminator),
+-            })
+-            .collect(),
++        blocks,
+         entry: f.entry,
+         span: f.span,
++    })
++}
++
++fn lower_instructions(
++    instructions: &[Instruction],
++    errors: &mut Vec<BytecodeError>,
++) -> Vec<BytecodeInstruction> {
++    let mut lowered = Vec::with_capacity(instructions.len());
++    for instruction in instructions {
++        match lower_operation(&instruction.kind, instruction.result) {
++            Ok(operation) => lowered.push(BytecodeInstruction {
++                operation,
++                span: instruction.span,
++            }),
++            Err(message) => errors.push(BytecodeError {
++                message,
++                span: instruction.span,
++            }),
++        }
+     }
++    lowered
+ }
+ 
+-fn lower_operation(kind: &InstructionKind, result: Option<ValueId>) -> BytecodeOperation {
+-    match kind {
++fn require_result(result: Option<ValueId>, what: &str) -> Result<ValueId, String> {
++    result.ok_or_else(|| format!("internal error: {what} instruction has no result register"))
++}
++
++fn lower_operation(
++    kind: &InstructionKind,
++    result: Option<ValueId>,
++) -> Result<BytecodeOperation, String> {
++    Ok(match kind {
+         InstructionKind::Constant(c) => BytecodeOperation::Constant {
+-            destination: result.expect("constant result"),
++            destination: require_result(result, "constant")?,
+             constant: c.clone(),
+         },
+         InstructionKind::LoadLocal(local) => BytecodeOperation::LoadLocal {
+-            destination: result.expect("load result"),
++            destination: require_result(result, "load")?,
+             local: *local,
+         },
+         InstructionKind::StoreLocal { local, value } => BytecodeOperation::StoreLocal {
+@@ -205,7 +251,7 @@
+             value: *value,
+         },
+         InstructionKind::Unary { operator, operand } => BytecodeOperation::Unary {
+-            destination: result.expect("unary result"),
++            destination: require_result(result, "unary")?,
+             operator: *operator,
+             operand: *operand,
+         },
+@@ -214,7 +260,7 @@
+             left,
+             right,
+         } => BytecodeOperation::Binary {
+-            destination: result.expect("binary result"),
++            destination: require_result(result, "binary")?,
+             operator: *operator,
+             left: *left,
+             right: *right,
+@@ -228,8 +274,9 @@
+             arguments: arguments.clone(),
+         },
+         InstructionKind::Output(value) => BytecodeOperation::Output { value: *value },
+-    }
++    })
+ }
++
+ fn lower_terminator(t: &Terminator) -> BytecodeTerminator {
+     match t {
+         Terminator::Jump(b) => BytecodeTerminator::Jump(*b),
+@@ -598,3 +645,15 @@
+         assert!(verify(&b).is_err());
+     }
+ }
++
++#[cfg(test)]
++mod internal_error_tests {
++    use super::require_result;
++    use apolix_ir::ValueId;
++
++    #[test]
++    fn missing_result_register_is_an_error_not_a_panic() {
++        assert!(require_result(None, "load").unwrap_err().contains("load"));
++        assert_eq!(require_result(Some(ValueId(3)), "load"), Ok(ValueId(3)));
++    }
++}
+diff -ruN orig/Apolix-main/crates/apolix-cli/Cargo.toml apolix_upload/Apolix-main/crates/apolix-cli/Cargo.toml
+--- orig/Apolix-main/crates/apolix-cli/Cargo.toml	2026-12-20 11:24:29.000000000 +0530
++++ apolix_upload/Apolix-main/crates/apolix-cli/Cargo.toml	2026-12-20 11:47:35.241618255 +0530
+@@ -8,5 +8,9 @@
+ name = "apolix"
+ path = "src/main.rs"
+ 
++[dependencies]
++apolix-compiler = { path = "../apolix-compiler" }
++apolix-vm = { path = "../apolix-vm" }
++
+ [lints]
+ workspace = true
+diff -ruN orig/Apolix-main/crates/apolix-cli/src/main.rs apolix_upload/Apolix-main/crates/apolix-cli/src/main.rs
+--- orig/Apolix-main/crates/apolix-cli/src/main.rs	2026-12-20 11:24:29.000000000 +0530
++++ apolix_upload/Apolix-main/crates/apolix-cli/src/main.rs	2026-12-20 11:47:57.371647505 +0530
+@@ -1,7 +1,112 @@
+ //! Apolix command-line entry point.
+-//! This is a scaffold; command execution is not implemented yet.
++//!
++//! - `apolix check <file>` parses and semantically checks a source file.
++//! - `apolix run <file>` compiles a source file and executes it.
+ 
+-fn main() {
+-    println!("Apolix 0.1.0 — compiler scaffold");
+-    println!("The compiler is not implemented yet. See docs/ROADMAP.md.");
++use apolix_compiler::Diagnostic;
++use std::io::Write;
++use std::process::ExitCode;
++
++const USAGE: &str = "usage: apolix check <file.apxl>\n       apolix run <file.apxl>";
++
++fn main() -> ExitCode {
++    let args: Vec<String> = std::env::args().skip(1).collect();
++    let args: Vec<&str> = args.iter().map(String::as_str).collect();
++    match args.as_slice() {
++        ["check", path] => check_file(path),
++        ["run", path] => run_file(path),
++        ["--version" | "-V"] => {
++            println!("apolix {}", env!("CARGO_PKG_VERSION"));
++            ExitCode::SUCCESS
++        }
++        ["--help" | "-h" | "help"] => {
++            println!("{USAGE}");
++            ExitCode::SUCCESS
++        }
++        _ => {
++            eprintln!("{USAGE}");
++            ExitCode::from(2)
++        }
++    }
++}
++
++fn read_source(path: &str) -> Result<String, ExitCode> {
++    std::fs::read_to_string(path).map_err(|error| {
++        eprintln!("error: cannot read '{path}': {error}");
++        ExitCode::from(2)
++    })
++}
++
++fn check_file(path: &str) -> ExitCode {
++    let source = match read_source(path) {
++        Ok(source) => source,
++        Err(code) => return code,
++    };
++    match apolix_compiler::check(&source) {
++        Ok(()) => {
++            println!("{path}: ok");
++            ExitCode::SUCCESS
++        }
++        Err(diagnostics) => report_diagnostics(path, &diagnostics),
++    }
++}
++
++fn run_file(path: &str) -> ExitCode {
++    let source = match read_source(path) {
++        Ok(source) => source,
++        Err(code) => return code,
++    };
++    let program = match apolix_compiler::compile(&source) {
++        Ok(program) => program,
++        Err(diagnostics) => return report_diagnostics(path, &diagnostics),
++    };
++
++    let stdout = std::io::stdout();
++    let mut output = stdout.lock();
++    let result = apolix_vm::run(&program, &mut output);
++    let flushed = output.flush();
++    match (result, flushed) {
++        (Ok(()), Ok(())) => ExitCode::SUCCESS,
++        (Err(error), _) => {
++            match error.span {
++                Some(span) => eprintln!(
++                    "{path}:{}:{}: runtime error: {}",
++                    span.line, span.column, error.message
++                ),
++                None => eprintln!("{path}: runtime error: {}", error.message),
++            }
++            ExitCode::FAILURE
++        }
++        (Ok(()), Err(error)) => {
++            eprintln!("{path}: failed to write output: {error}");
++            ExitCode::FAILURE
++        }
++    }
++}
++
++fn report_diagnostics(path: &str, diagnostics: &[Diagnostic]) -> ExitCode {
++    for diagnostic in diagnostics {
++        eprintln!("{path}:{diagnostic}");
++    }
++    eprintln!("{} error(s) found", diagnostics.len());
++    ExitCode::FAILURE
++}
++
++#[cfg(test)]
++mod tests {
++    use apolix_compiler::check;
++
++    #[test]
++    fn valid_program_checks_clean() {
++        assert!(check(".l \"ok\"").is_ok());
++    }
++
++    #[test]
++    fn invalid_program_reports_position_in_display_format() {
++        let diagnostics = check(".l missing").unwrap_err();
++        assert_eq!(
++            diagnostics[0].to_string(),
++            "1:4: error: undefined variable 'missing'"
++        );
++    }
+ }
+diff -ruN orig/Apolix-main/crates/apolix-compiler/src/lib.rs apolix_upload/Apolix-main/crates/apolix-compiler/src/lib.rs
+--- orig/Apolix-main/crates/apolix-compiler/src/lib.rs	2026-12-20 11:24:29.000000000 +0530
++++ apolix_upload/Apolix-main/crates/apolix-compiler/src/lib.rs	2026-12-20 11:47:21.139646209 +0530
+@@ -1,2 +1,122 @@
+ //! Compiler orchestration for Apolix.
+-//! Frontend and backend passes will be connected as they are implemented.
++//!
++//! Connects the frontend (parse and semantic analysis), IR lowering, and
++//! bytecode lowering into two entry points: [`check`] stops after semantic
++//! analysis, and [`compile`] produces verified bytecode ready for `apolix-vm`.
++
++use apolix_bytecode::BytecodeProgram;
++use apolix_parser::{CoreParserError, parse_core};
++use apolix_semantics::{SemanticError, analyze_core};
++use std::fmt;
++
++/// A compile-time problem with a source position.
++#[derive(Debug, Clone, PartialEq, Eq)]
++pub struct Diagnostic {
++    pub line: usize,
++    pub column: usize,
++    pub message: String,
++}
++
++impl fmt::Display for Diagnostic {
++    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
++        write!(f, "{}:{}: error: {}", self.line, self.column, self.message)
++    }
++}
++
++/// Parse and semantically check `source` without producing code.
++pub fn check(source: &str) -> Result<(), Vec<Diagnostic>> {
++    let program = parse_core(source).map_err(parse_diagnostics)?;
++    analyze_core(&program)
++        .map(|_| ())
++        .map_err(semantic_diagnostics)
++}
++
++/// Parse, check, lower to IR and bytecode, and verify the result.
++pub fn compile(source: &str) -> Result<BytecodeProgram, Vec<Diagnostic>> {
++    let program = parse_core(source).map_err(parse_diagnostics)?;
++    let semantic = analyze_core(&program).map_err(semantic_diagnostics)?;
++    let ir = apolix_ir::lower(&program, &semantic).map_err(|errors| {
++        errors
++            .into_iter()
++            .map(|e| Diagnostic {
++                line: e.span.line,
++                column: e.span.column,
++                message: e.message,
++            })
++            .collect::<Vec<_>>()
++    })?;
++    apolix_bytecode::lower(&ir).map_err(|errors| {
++        errors
++            .into_iter()
++            .map(|e| Diagnostic {
++                line: e.span.line,
++                column: e.span.column,
++                message: e.message,
++            })
++            .collect()
++    })
++}
++
++fn parse_diagnostics(error: CoreParserError) -> Vec<Diagnostic> {
++    match error {
++        CoreParserError::Lexical(errors) => errors
++            .into_iter()
++            .map(|e| Diagnostic {
++                line: e.span.line,
++                column: e.span.column,
++                message: e.message,
++            })
++            .collect(),
++        CoreParserError::Syntax(errors) => errors
++            .into_iter()
++            .map(|e| Diagnostic {
++                line: e.span.line,
++                column: e.span.column,
++                message: e.message,
++            })
++            .collect(),
++    }
++}
++
++fn semantic_diagnostics(errors: Vec<SemanticError>) -> Vec<Diagnostic> {
++    errors
++        .into_iter()
++        .map(|e| Diagnostic {
++            line: e.span.line,
++            column: e.span.column,
++            message: e.message,
++        })
++        .collect()
++}
++
++#[cfg(test)]
++mod tests {
++    use super::{check, compile};
++    use std::fs;
++    use std::path::Path;
++
++    #[test]
++    fn every_example_program_compiles() {
++        let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
++        let mut checked = 0;
++        for entry in fs::read_dir(&examples).expect("examples directory exists") {
++            let path = entry.expect("readable directory entry").path();
++            if path.extension().and_then(|e| e.to_str()) != Some("apxl") {
++                continue;
++            }
++            let source = fs::read_to_string(&path).expect("example is readable");
++            if let Err(diagnostics) = compile(&source) {
++                panic!("{} failed to compile: {diagnostics:?}", path.display());
++            }
++            checked += 1;
++        }
++        assert!(checked > 0, "no examples found");
++    }
++
++    #[test]
++    fn check_reports_semantic_errors_with_positions() {
++        let diagnostics = check(".l missing").unwrap_err();
++        assert_eq!(diagnostics.len(), 1);
++        assert_eq!((diagnostics[0].line, diagnostics[0].column), (1, 4));
++    }
++}
+diff -ruN orig/Apolix-main/crates/apolix-ir/src/lib.rs apolix_upload/Apolix-main/crates/apolix-ir/src/lib.rs
+--- orig/Apolix-main/crates/apolix-ir/src/lib.rs	2026-12-20 11:24:29.000000000 +0530
++++ apolix_upload/Apolix-main/crates/apolix-ir/src/lib.rs	2026-12-20 11:35:59.708914044 +0530
+@@ -211,7 +211,7 @@
+             });
+         }
+         for block in &function.blocks {
+-            if block.terminator.is_none() {
++            let Some(terminator) = block.terminator.as_ref() else {
+                 errors.push(IrError {
+                     message: format!(
+                         "block {} in '{}' has no terminator",
+@@ -220,8 +220,8 @@
+                     span: function.span,
+                 });
+                 continue;
+-            }
+-            let targets: Vec<BlockId> = match block.terminator.as_ref().expect("checked") {
++            };
++            let targets: Vec<BlockId> = match terminator {
+                 Terminator::Jump(target) => vec![*target],
+                 Terminator::Branch {
+                     then_block,
+@@ -460,7 +460,7 @@
+ 
+     fn constant(&mut self, constant: Constant, ty: IrType, span: Span) -> ValueId {
+         self.emit(InstructionKind::Constant(constant), Some(ty), span)
+-            .expect("constant emitted into an open block")
++            .unwrap_or_else(|| self.missing_value(span, "constant"))
+     }
+ 
+     fn add_local(
+@@ -480,10 +480,9 @@
+             parameter,
+             span,
+         });
+-        self.scopes
+-            .last_mut()
+-            .expect("scope exists")
+-            .insert(name.to_owned(), Binding { local: id, ty });
++        if let Some(scope) = self.scopes.last_mut() {
++            scope.insert(name.to_owned(), Binding { local: id, ty });
++        }
+         id
+     }
+ 
+@@ -693,7 +692,7 @@
+         self.switch_to(condition_block);
+         let current = self
+             .emit(InstructionKind::LoadLocal(counter), Some(IrType::Int), span)
+-            .expect("load result");
++            .unwrap_or_else(|| self.missing_value(span, "load"));
+         let zero = self.constant(Constant::Int(0), IrType::Int, span);
+         let test = self
+             .emit(
+@@ -705,7 +704,7 @@
+                 Some(IrType::Bool),
+                 span,
+             )
+-            .expect("comparison result");
++            .unwrap_or_else(|| self.missing_value(span, "comparison"));
+         self.terminate(Terminator::Branch {
+             condition: test,
+             then_block: body_block,
+@@ -723,7 +722,7 @@
+         self.switch_to(step_block);
+         let current = self
+             .emit(InstructionKind::LoadLocal(counter), Some(IrType::Int), span)
+-            .expect("load result");
++            .unwrap_or_else(|| self.missing_value(span, "load"));
+         let one = self.constant(Constant::Int(1), IrType::Int, span);
+         let next = self
+             .emit(
+@@ -735,7 +734,7 @@
+                 Some(IrType::Int),
+                 span,
+             )
+-            .expect("decrement result");
++            .unwrap_or_else(|| self.missing_value(span, "decrement"));
+         self.emit(
+             InstructionKind::StoreLocal {
+                 local: counter,
+@@ -905,6 +904,16 @@
+             span,
+         });
+     }
++
++    /// Records an internal lowering error instead of panicking. The placeholder
++    /// value is never used because `lower` returns the recorded errors.
++    fn missing_value(&mut self, span: Span, what: &str) -> ValueId {
++        self.error(
++            span,
++            format!("internal compiler error: {what} was not emitted into an open block"),
++        );
++        ValueId(0)
++    }
+ }
+ 
+ fn map_binary(operator: &AstBinary) -> BinaryOperator {
+diff -ruN orig/Apolix-main/crates/apolix-lexer/src/lib.rs apolix_upload/Apolix-main/crates/apolix-lexer/src/lib.rs
+--- orig/Apolix-main/crates/apolix-lexer/src/lib.rs	2026-12-20 11:24:29.000000000 +0530
++++ apolix_upload/Apolix-main/crates/apolix-lexer/src/lib.rs	2026-12-20 11:35:59.706465561 +0530
+@@ -578,8 +578,9 @@
+ 
+     fn unexpected_character(&mut self) {
+         let start = self.mark();
+-        let ch = self.bump().expect("peek returned a character");
+-        self.error(format!("unexpected character {ch:?}"), start);
++        if let Some(ch) = self.bump() {
++            self.error(format!("unexpected character {ch:?}"), start);
++        }
+     }
+ }
+ 
+diff -ruN orig/Apolix-main/crates/apolix-semantics/src/core.rs apolix_upload/Apolix-main/crates/apolix-semantics/src/core.rs
+--- orig/Apolix-main/crates/apolix-semantics/src/core.rs	2026-12-20 11:24:29.000000000 +0530
++++ apolix_upload/Apolix-main/crates/apolix-semantics/src/core.rs	2026-12-20 11:35:59.707736329 +0530
+@@ -115,15 +115,11 @@
+         let already_declared = self
+             .scopes
+             .last()
+-            .expect("a scope always exists")
+-            .contains_key(name);
++            .is_some_and(|scope| scope.contains_key(name));
+         if already_declared {
+             self.error(span, format!("'{name}' is already declared in this scope"));
+-        } else {
+-            self.scopes
+-                .last_mut()
+-                .expect("a scope always exists")
+-                .insert(name.to_owned(), Variable { ty, mutable });
++        } else if let Some(scope) = self.scopes.last_mut() {
++            scope.insert(name.to_owned(), Variable { ty, mutable });
+         }
+     }
+ 
+diff -ruN orig/Apolix-main/crates/apolix-semantics/src/lib.rs apolix_upload/Apolix-main/crates/apolix-semantics/src/lib.rs
+--- orig/Apolix-main/crates/apolix-semantics/src/lib.rs	2026-12-20 11:24:29.000000000 +0530
++++ apolix_upload/Apolix-main/crates/apolix-semantics/src/lib.rs	2026-12-20 11:35:59.707559688 +0530
+@@ -123,18 +123,14 @@
+         }
+     }
+     fn declare(&mut self, name: &str, ty: T, span: Span, mutable: bool) {
+-        if self
++        let already_declared = self
+             .scopes
+             .last()
+-            .expect("global scope always exists")
+-            .contains_key(name)
+-        {
++            .is_some_and(|scope| scope.contains_key(name));
++        if already_declared {
+             self.error(span, format!("'{name}' is already declared in this scope"));
+-        } else {
+-            self.scopes
+-                .last_mut()
+-                .expect("global scope always exists")
+-                .insert(name.to_owned(), Variable { ty, mutable });
++        } else if let Some(scope) = self.scopes.last_mut() {
++            scope.insert(name.to_owned(), Variable { ty, mutable });
+         }
+     }
+     fn lookup(&self, name: &str) -> Option<&Variable> {
+diff -ruN orig/Apolix-main/crates/apolix-vm/Cargo.toml apolix_upload/Apolix-main/crates/apolix-vm/Cargo.toml
+--- orig/Apolix-main/crates/apolix-vm/Cargo.toml	2026-12-20 11:24:29.000000000 +0530
++++ apolix_upload/Apolix-main/crates/apolix-vm/Cargo.toml	2026-12-20 11:47:12.507645900 +0530
+@@ -6,7 +6,12 @@
+ 
+ [dependencies]
+ apolix-bytecode = { path = "../apolix-bytecode" }
++apolix-ir = { path = "../apolix-ir" }
++apolix-lexer = { path = "../apolix-lexer" }
+ apolix-memory = { path = "../apolix-memory" }
+ 
++[dev-dependencies]
++apolix-compiler = { path = "../apolix-compiler" }
++
+ [lints]
+ workspace = true
+diff -ruN orig/Apolix-main/crates/apolix-vm/src/lib.rs apolix_upload/Apolix-main/crates/apolix-vm/src/lib.rs
+--- orig/Apolix-main/crates/apolix-vm/src/lib.rs	2026-12-20 11:24:29.000000000 +0530
++++ apolix_upload/Apolix-main/crates/apolix-vm/src/lib.rs	2026-12-20 11:47:57.403647506 +0530
+@@ -1,2 +1,511 @@
+ //! Apolix bytecode virtual machine.
+-//! Instruction dispatch and execution semantics are pending.
++//!
++//! [`run`] executes a [`BytecodeProgram`] that has passed bytecode lowering and
++//! verification. Calls are kept on an explicit frame stack, so deep Apolix
++//! recursion is reported as a runtime error instead of overflowing the host
++//! thread's stack.
++//!
++//! Runtime semantics where the language specification is silent:
++//! - Integer arithmetic is checked. Overflow is a runtime error.
++//! - Integer `/` and `%` truncate toward zero. A zero divisor is a runtime error.
++//! - Mixed `Int` and `Real` operands are computed as `Real`.
++//! - A `Real` division by zero, or an arithmetic result that is not finite, is a runtime error.
++//! - `Text` supports `+` (concatenation) and ordering by Unicode code point.
++//! - `out` writes each value on its own line. `Real` values always show a decimal point.
++//! - Nested calls are limited to [`MAX_CALL_DEPTH`] frames.
++
++use apolix_bytecode::{
++    BytecodeBlock, BytecodeFunction, BytecodeInstruction, BytecodeOperation, BytecodeProgram,
++    BytecodeTerminator,
++};
++use apolix_ir::{BinaryOperator, BlockId, Constant, FunctionId, UnaryOperator, ValueId};
++use apolix_lexer::Span;
++use std::fmt;
++use std::io::Write;
++
++/// Maximum number of simultaneously active function frames, including `main`.
++pub const MAX_CALL_DEPTH: usize = 10_000;
++
++/// A runtime value produced while executing a program.
++#[derive(Debug, Clone, PartialEq)]
++pub enum Value {
++    Int(i64),
++    Real(f64),
++    Text(String),
++    Bool(bool),
++}
++
++/// An error raised while executing a verified program.
++#[derive(Debug, Clone, PartialEq)]
++pub struct RuntimeError {
++    pub message: String,
++    pub span: Option<Span>,
++}
++
++impl fmt::Display for RuntimeError {
++    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
++        match self.span {
++            Some(span) => write!(
++                f,
++                "{}:{}: runtime error: {}",
++                span.line, span.column, self.message
++            ),
++            None => write!(f, "runtime error: {}", self.message),
++        }
++    }
++}
++
++impl std::error::Error for RuntimeError {}
++
++fn error_at(span: Span, message: impl Into<String>) -> RuntimeError {
++    RuntimeError {
++        message: message.into(),
++        span: Some(span),
++    }
++}
++
++/// Execute `program`, writing `out` output to `output`.
++///
++/// Returns `Ok(())` when `main` finishes or halts.
++pub fn run(program: &BytecodeProgram, output: &mut dyn Write) -> Result<(), RuntimeError> {
++    let mut frames = vec![Frame::new(&program.main, None)?];
++
++    loop {
++        let Some(frame) = frames.last_mut() else {
++            return Ok(());
++        };
++        let function = frame.function;
++        let Some(block) = function.blocks.get(frame.block_index) else {
++            return Err(error_at(function.span, "control reached a missing block"));
++        };
++
++        if let Some(instruction) = block.instructions.get(frame.instruction) {
++            frame.instruction += 1;
++            if let Some(call) = execute(frame, instruction, output)? {
++                let callee = find_function(program, call.function)
++                    .ok_or_else(|| error_at(call.span, "call to a function that does not exist"))?;
++                if call.arguments.len() != callee.parameters.len() {
++                    return Err(error_at(call.span, "wrong number of arguments in call"));
++                }
++                if frames.len() >= MAX_CALL_DEPTH {
++                    return Err(error_at(
++                        call.span,
++                        format!("call stack overflow: more than {MAX_CALL_DEPTH} nested calls"),
++                    ));
++                }
++                let mut callee_frame = Frame::new(callee, call.destination)?;
++                for (parameter, argument) in callee.parameters.iter().zip(call.arguments) {
++                    set_local(
++                        &mut callee_frame,
++                        parameter.local.0 as usize,
++                        argument,
++                        call.span,
++                    )?;
++                }
++                frames.push(callee_frame);
++            }
++            continue;
++        }
++
++        let span = function.span;
++        let Some(terminator) = &block.terminator else {
++            return Err(error_at(span, "block has no terminator"));
++        };
++        match terminator {
++            BytecodeTerminator::Jump(target) => {
++                frame.block_index = block_position(function, *target, span)?;
++                frame.instruction = 0;
++            }
++            BytecodeTerminator::Branch {
++                condition,
++                then_block,
++                else_block,
++            } => {
++                let target = match read_register(frame, *condition, span)? {
++                    Value::Bool(true) => *then_block,
++                    Value::Bool(false) => *else_block,
++                    other => {
++                        return Err(error_at(
++                            span,
++                            format!("condition must be Bool, found {}", type_name(&other)),
++                        ));
++                    }
++                };
++                frame.block_index = block_position(function, target, span)?;
++                frame.instruction = 0;
++            }
++            BytecodeTerminator::Return(value) => {
++                let returned = match value {
++                    Some(id) => Some(read_register(frame, *id, span)?),
++                    None => None,
++                };
++                let result_register = frame.result_register;
++                frames.pop();
++                match (result_register, returned) {
++                    (Some(destination), Some(value)) => {
++                        if let Some(caller) = frames.last_mut() {
++                            write_register(caller, destination, value);
++                        }
++                    }
++                    (Some(_), None) => {
++                        return Err(error_at(span, "function returned no value"));
++                    }
++                    (None, _) => {}
++                }
++                if frames.is_empty() {
++                    return Ok(());
++                }
++            }
++            BytecodeTerminator::Halt => return Ok(()),
++            BytecodeTerminator::Unreachable => {
++                return Err(error_at(span, "reached unreachable code"));
++            }
++        }
++    }
++}
++
++struct Frame<'p> {
++    function: &'p BytecodeFunction,
++    block_index: usize,
++    instruction: usize,
++    registers: Vec<Option<Value>>,
++    locals: Vec<Option<Value>>,
++    /// Caller register that receives this frame's return value.
++    result_register: Option<ValueId>,
++}
++
++impl<'p> Frame<'p> {
++    fn new(
++        function: &'p BytecodeFunction,
++        result_register: Option<ValueId>,
++    ) -> Result<Self, RuntimeError> {
++        let block_index = block_position(function, function.entry, function.span)?;
++        Ok(Self {
++            function,
++            block_index,
++            instruction: 0,
++            registers: Vec::new(),
++            locals: vec![None; function.locals.len()],
++            result_register,
++        })
++    }
++}
++
++struct CallRequest {
++    function: FunctionId,
++    arguments: Vec<Value>,
++    destination: Option<ValueId>,
++    span: Span,
++}
++
++fn execute(
++    frame: &mut Frame<'_>,
++    instruction: &BytecodeInstruction,
++    output: &mut dyn Write,
++) -> Result<Option<CallRequest>, RuntimeError> {
++    let span = instruction.span;
++    match &instruction.operation {
++        BytecodeOperation::Constant {
++            destination,
++            constant,
++        } => {
++            let value = constant_value(constant).map_err(|message| error_at(span, message))?;
++            write_register(frame, *destination, value);
++        }
++        BytecodeOperation::LoadLocal { destination, local } => {
++            let value = frame
++                .locals
++                .get(local.0 as usize)
++                .and_then(Option::as_ref)
++                .cloned()
++                .ok_or_else(|| {
++                    let name = frame
++                        .function
++                        .locals
++                        .iter()
++                        .find(|l| l.id == *local)
++                        .map_or("?", |l| l.name.as_str());
++                    error_at(span, format!("'{name}' is used before it has a value"))
++                })?;
++            write_register(frame, *destination, value);
++        }
++        BytecodeOperation::StoreLocal { local, value } => {
++            let value = read_register(frame, *value, span)?;
++            set_local(frame, local.0 as usize, value, span)?;
++        }
++        BytecodeOperation::Unary {
++            destination,
++            operator,
++            operand,
++        } => {
++            let operand = read_register(frame, *operand, span)?;
++            let value = unary(*operator, &operand).map_err(|message| error_at(span, message))?;
++            write_register(frame, *destination, value);
++        }
++        BytecodeOperation::Binary {
++            destination,
++            operator,
++            left,
++            right,
++        } => {
++            let left = read_register(frame, *left, span)?;
++            let right = read_register(frame, *right, span)?;
++            let value =
++                binary(*operator, &left, &right).map_err(|message| error_at(span, message))?;
++            write_register(frame, *destination, value);
++        }
++        BytecodeOperation::Call {
++            destination,
++            function,
++            arguments,
++        } => {
++            let arguments = arguments
++                .iter()
++                .map(|id| read_register(frame, *id, span))
++                .collect::<Result<Vec<_>, _>>()?;
++            return Ok(Some(CallRequest {
++                function: *function,
++                arguments,
++                destination: *destination,
++                span,
++            }));
++        }
++        BytecodeOperation::Output { value } => {
++            let value = read_register(frame, *value, span)?;
++            writeln!(output, "{}", display_value(&value))
++                .map_err(|error| error_at(span, format!("failed to write output: {error}")))?;
++        }
++    }
++    Ok(None)
++}
++
++fn find_function(program: &BytecodeProgram, id: FunctionId) -> Option<&BytecodeFunction> {
++    if program.main.id == id {
++        return Some(&program.main);
++    }
++    program.functions.iter().find(|function| function.id == id)
++}
++
++fn block_position(
++    function: &BytecodeFunction,
++    id: BlockId,
++    span: Span,
++) -> Result<usize, RuntimeError> {
++    if function
++        .blocks
++        .get(id.0 as usize)
++        .is_some_and(|block: &BytecodeBlock| block.id == id)
++    {
++        return Ok(id.0 as usize);
++    }
++    function
++        .blocks
++        .iter()
++        .position(|block| block.id == id)
++        .ok_or_else(|| error_at(span, "jump to a block that does not exist"))
++}
++
++fn read_register(frame: &Frame<'_>, id: ValueId, span: Span) -> Result<Value, RuntimeError> {
++    frame
++        .registers
++        .get(id.0 as usize)
++        .and_then(Option::as_ref)
++        .cloned()
++        .ok_or_else(|| error_at(span, "an operand has no value"))
++}
++
++fn write_register(frame: &mut Frame<'_>, id: ValueId, value: Value) {
++    let index = id.0 as usize;
++    if frame.registers.len() <= index {
++        frame.registers.resize(index + 1, None);
++    }
++    frame.registers[index] = Some(value);
++}
++
++fn set_local(
++    frame: &mut Frame<'_>,
++    index: usize,
++    value: Value,
++    span: Span,
++) -> Result<(), RuntimeError> {
++    match frame.locals.get_mut(index) {
++        Some(slot) => {
++            *slot = Some(value);
++            Ok(())
++        }
++        None => Err(error_at(span, "assignment to a local that does not exist")),
++    }
++}
++
++fn constant_value(constant: &Constant) -> Result<Value, String> {
++    match constant {
++        Constant::Int(value) => Ok(Value::Int(*value)),
++        Constant::Real(raw) => {
++            let value: f64 = raw
++                .replace('_', "")
++                .parse()
++                .map_err(|_| format!("invalid Real literal '{raw}'"))?;
++            check_real(value)
++        }
++        Constant::Text(text) => Ok(Value::Text(text.clone())),
++        Constant::Bool(value) => Ok(Value::Bool(*value)),
++    }
++}
++
++fn check_real(value: f64) -> Result<Value, String> {
++    if value.is_finite() {
++        Ok(Value::Real(value))
++    } else {
++        Err("Real value is not finite (out of range)".to_owned())
++    }
++}
++
++fn unary(operator: UnaryOperator, operand: &Value) -> Result<Value, String> {
++    match (operator, operand) {
++        (UnaryOperator::Positive, Value::Int(value)) => Ok(Value::Int(*value)),
++        (UnaryOperator::Positive, Value::Real(value)) => Ok(Value::Real(*value)),
++        (UnaryOperator::Negative, Value::Int(value)) => value
++            .checked_neg()
++            .map(Value::Int)
++            .ok_or_else(|| "integer overflow".to_owned()),
++        (UnaryOperator::Negative, Value::Real(value)) => check_real(-value),
++        (UnaryOperator::Not, Value::Bool(value)) => Ok(Value::Bool(!value)),
++        _ => Err(format!(
++            "operator cannot be applied to {}",
++            type_name(operand)
++        )),
++    }
++}
++
++fn binary(operator: BinaryOperator, left: &Value, right: &Value) -> Result<Value, String> {
++    match (left, right) {
++        (Value::Int(a), Value::Int(b)) => int_binary(operator, *a, *b),
++        (Value::Int(_) | Value::Real(_), Value::Int(_) | Value::Real(_)) => {
++            real_binary(operator, as_real(left), as_real(right))
++        }
++        (Value::Text(a), Value::Text(b)) => text_binary(operator, a, b),
++        (Value::Bool(a), Value::Bool(b)) => bool_binary(operator, *a, *b),
++        _ => Err(format!(
++            "operator cannot be applied to {} and {}",
++            type_name(left),
++            type_name(right)
++        )),
++    }
++}
++
++fn int_binary(operator: BinaryOperator, a: i64, b: i64) -> Result<Value, String> {
++    let overflow = || "integer overflow".to_owned();
++    let zero = || "division by zero".to_owned();
++    Ok(match operator {
++        BinaryOperator::Add => Value::Int(a.checked_add(b).ok_or_else(overflow)?),
++        BinaryOperator::Subtract => Value::Int(a.checked_sub(b).ok_or_else(overflow)?),
++        BinaryOperator::Multiply => Value::Int(a.checked_mul(b).ok_or_else(overflow)?),
++        BinaryOperator::Divide => {
++            if b == 0 {
++                return Err(zero());
++            }
++            Value::Int(a.checked_div(b).ok_or_else(overflow)?)
++        }
++        BinaryOperator::Remainder => {
++            if b == 0 {
++                return Err(zero());
++            }
++            Value::Int(a.checked_rem(b).ok_or_else(overflow)?)
++        }
++        BinaryOperator::Equal => Value::Bool(a == b),
++        BinaryOperator::NotEqual => Value::Bool(a != b),
++        BinaryOperator::Less => Value::Bool(a < b),
++        BinaryOperator::LessEqual => Value::Bool(a <= b),
++        BinaryOperator::Greater => Value::Bool(a > b),
++        BinaryOperator::GreaterEqual => Value::Bool(a >= b),
++        BinaryOperator::And | BinaryOperator::Or => {
++            return Err("logical operators require Bool operands".to_owned());
++        }
++    })
++}
++
++fn real_binary(operator: BinaryOperator, a: f64, b: f64) -> Result<Value, String> {
++    let zero = || "division by zero".to_owned();
++    match operator {
++        BinaryOperator::Add => check_real(a + b),
++        BinaryOperator::Subtract => check_real(a - b),
++        BinaryOperator::Multiply => check_real(a * b),
++        BinaryOperator::Divide => {
++            if b == 0.0 {
++                return Err(zero());
++            }
++            check_real(a / b)
++        }
++        BinaryOperator::Remainder => {
++            if b == 0.0 {
++                return Err(zero());
++            }
++            check_real(a % b)
++        }
++        BinaryOperator::Equal => Ok(Value::Bool(a == b)),
++        BinaryOperator::NotEqual => Ok(Value::Bool(a != b)),
++        BinaryOperator::Less => Ok(Value::Bool(a < b)),
++        BinaryOperator::LessEqual => Ok(Value::Bool(a <= b)),
++        BinaryOperator::Greater => Ok(Value::Bool(a > b)),
++        BinaryOperator::GreaterEqual => Ok(Value::Bool(a >= b)),
++        BinaryOperator::And | BinaryOperator::Or => {
++            Err("logical operators require Bool operands".to_owned())
++        }
++    }
++}
++
++fn text_binary(operator: BinaryOperator, a: &str, b: &str) -> Result<Value, String> {
++    Ok(match operator {
++        BinaryOperator::Add => Value::Text(format!("{a}{b}")),
++        BinaryOperator::Equal => Value::Bool(a == b),
++        BinaryOperator::NotEqual => Value::Bool(a != b),
++        BinaryOperator::Less => Value::Bool(a < b),
++        BinaryOperator::LessEqual => Value::Bool(a <= b),
++        BinaryOperator::Greater => Value::Bool(a > b),
++        BinaryOperator::GreaterEqual => Value::Bool(a >= b),
++        _ => return Err("operator cannot be applied to Text operands".to_owned()),
++    })
++}
++
++fn bool_binary(operator: BinaryOperator, a: bool, b: bool) -> Result<Value, String> {
++    Ok(match operator {
++        BinaryOperator::And => Value::Bool(a && b),
++        BinaryOperator::Or => Value::Bool(a || b),
++        BinaryOperator::Equal => Value::Bool(a == b),
++        BinaryOperator::NotEqual => Value::Bool(a != b),
++        _ => return Err("operator cannot be applied to Bool operands".to_owned()),
++    })
++}
++
++fn as_real(value: &Value) -> f64 {
++    match value {
++        Value::Int(value) => *value as f64,
++        Value::Real(value) => *value,
++        Value::Text(_) | Value::Bool(_) => f64::NAN,
++    }
++}
++
++fn type_name(value: &Value) -> &'static str {
++    match value {
++        Value::Int(_) => "Int",
++        Value::Real(_) => "Real",
++        Value::Text(_) => "Text",
++        Value::Bool(_) => "Bool",
++    }
++}
++
++fn display_value(value: &Value) -> String {
++    match value {
++        Value::Int(value) => value.to_string(),
++        Value::Real(value) => {
++            let text = value.to_string();
++            if text.contains(['.', 'e', 'E']) {
++                text
++            } else {
++                format!("{text}.0")
++            }
++        }
++        Value::Text(text) => text.clone(),
++        Value::Bool(value) => value.to_string(),
++    }
++}
+diff -ruN orig/Apolix-main/crates/apolix-vm/tests/execution.rs apolix_upload/Apolix-main/crates/apolix-vm/tests/execution.rs
+--- orig/Apolix-main/crates/apolix-vm/tests/execution.rs	1970-01-01 05:30:00.000000000 +0530
++++ apolix_upload/Apolix-main/crates/apolix-vm/tests/execution.rs	2026-12-20 11:47:57.403647506 +0530
+@@ -0,0 +1,168 @@
++//! End-to-end execution tests: source text -> bytecode -> VM output.
++
++use apolix_compiler::compile;
++use apolix_vm::{RuntimeError, run};
++
++fn execute(source: &str) -> Result<String, RuntimeError> {
++    let program = compile(source).unwrap_or_else(|diagnostics| {
++        panic!("program should compile, got {diagnostics:?}\n{source}")
++    });
++    let mut output = Vec::new();
++    run(&program, &mut output)?;
++    Ok(String::from_utf8(output).expect("output is UTF-8"))
++}
++
++fn output_of(source: &str) -> String {
++    execute(source).unwrap_or_else(|error| panic!("program should run, got {error}\n{source}"))
++}
++
++fn runtime_error_of(source: &str) -> RuntimeError {
++    match execute(source) {
++        Ok(output) => panic!("expected a runtime error, got output {output:?}"),
++        Err(error) => error,
++    }
++}
++
++#[test]
++fn dot_hello_world() {
++    assert_eq!(output_of(".l \"Hello world\""), "Hello world\n");
++}
++
++#[test]
++fn full_syntax_sample_program() {
++    let source = r#"apolix "FirstProgram" {
++    fn add(left: Int, right: Int) -> Int {
++        return left + right;
++    }
++
++    main {
++        let name: Text := "Apolix";
++        var total: Int := add(12, 8);
++
++        total <- total + 1;
++        out("Hello, " + name);
++
++        when total >= 20 {
++            out("Passed");
++        } else {
++            out("Try again");
++        }
++    }
++}"#;
++    assert_eq!(output_of(source), "Hello, Apolix\nPassed\n");
++}
++
++#[test]
++fn dot_while_and_conditional() {
++    let source = ".v score = 0\n\n.w score < 3 {\n    .l score\n    score <- score + 1\n}\n\n.c score == 3 {\n    .l \"Completed!\"\n}\n.e {\n    .l \"Not completed\"\n}\n";
++    assert_eq!(output_of(source), "0\n1\n2\nCompleted!\n");
++}
++
++#[test]
++fn recursion_computes_fibonacci() {
++    let source = r#"apolix "Fib" {
++    fn fib(n: Int) -> Int {
++        when n <= 1 {
++            return n;
++        } else {
++            return fib(n - 1) + fib(n - 2);
++        }
++    }
++    main {
++        out(fib(10));
++        out(fib(20));
++    }
++}"#;
++    assert_eq!(output_of(source), "55\n6765\n");
++}
++
++#[test]
++fn loops_run_the_expected_number_of_times() {
++    let source = r#"apolix "Loops" {
++    main {
++        var n: Int := 3;
++        loop 2 times {
++            out("counted");
++        }
++        while n > 0 {
++            out(n);
++            n <- n - 1;
++        }
++        loop 0 times {
++            out("never");
++        }
++    }
++}"#;
++    assert_eq!(output_of(source), "counted\ncounted\n3\n2\n1\n");
++}
++
++#[test]
++fn mixed_int_and_real_arithmetic_promotes_to_real() {
++    let source =
++        "apolix \"Mix\" { main { out(2.0 * 3); out(1.5 + 1); out(7 / 2); out(1_000.5); } }";
++    assert_eq!(output_of(source), "6.0\n2.5\n3\n1000.5\n");
++}
++
++#[test]
++fn bool_and_text_operations() {
++    let source = r#"apolix "Ops" {
++    main {
++        out(true and not false);
++        out("apple" < "banana");
++        out("ab" + "cd" == "abcd");
++    }
++}"#;
++    assert_eq!(output_of(source), "true\ntrue\ntrue\n");
++}
++
++#[test]
++fn integer_division_truncates_toward_zero() {
++    let source = "apolix \"Div\" { main { out(7 / 2); out(-7 / 2); out(-7 % 3); } }";
++    assert_eq!(output_of(source), "3\n-3\n-1\n");
++}
++
++#[test]
++fn integer_overflow_is_a_runtime_error() {
++    let error = runtime_error_of(
++        "apolix \"Overflow\" {\n    main {\n        out(9223372036854775807 + 1);\n    }\n}",
++    );
++    assert_eq!(error.message, "integer overflow");
++    assert_eq!(error.span.map(|s| s.line), Some(3));
++}
++
++#[test]
++fn division_by_zero_is_a_runtime_error() {
++    let error = runtime_error_of("apolix \"Zero\" { main { var d: Int := 0; out(10 / d); } }");
++    assert_eq!(error.message, "division by zero");
++}
++
++#[test]
++fn unbounded_recursion_reports_stack_overflow() {
++    let error = runtime_error_of(
++        "apolix \"Deep\" {\n    fn forever(n: Int) -> Int {\n        return forever(n + 1);\n    }\n    main {\n        out(forever(0));\n    }\n}",
++    );
++    assert!(error.message.starts_with("call stack overflow"), "{error}");
++}
++
++#[test]
++fn nested_branches_select_exactly_one_path() {
++    let source = r#"apolix "Branch" {
++    fn sign(n: Int) -> Text {
++        when n < 0 {
++            return "negative";
++        } else {
++            when n == 0 {
++                return "zero";
++            } else {
++                return "positive";
++            }
++        }
++    }
++    main {
++        out(sign(-4));
++        out(sign(0));
++        out(sign(9));
++    }
++}"#;
++    assert_eq!(output_of(source), "negative\nzero\npositive\n");
++}
+diff -ruN orig/Apolix-main/docs/RUNTIME_SEMANTICS.md apolix_upload/Apolix-main/docs/RUNTIME_SEMANTICS.md
+--- orig/Apolix-main/docs/RUNTIME_SEMANTICS.md	1970-01-01 05:30:00.000000000 +0530
++++ apolix_upload/Apolix-main/docs/RUNTIME_SEMANTICS.md	2026-12-20 11:48:10.982866061 +0530
+@@ -0,0 +1,35 @@
++# Runtime Semantics (VM 0.1)
++
++**Status:** implementation notes for the in-memory bytecode VM in `apolix-vm`. These choices fill gaps that the language specification does not yet define. They may change before the grammar and type system are frozen.
++
++## Execution
++
++- `apolix run <file>` compiles the program (parse, semantic analysis, IR, bytecode, verification) and then executes `main`.
++- Function calls use an explicit frame stack, so deep recursion cannot overflow the host stack.
++- A program ends when `main` returns or halts.
++- Nested calls are limited to 10,000 frames. Exceeding the limit is a runtime error.
++
++## Values and arithmetic
++
++- `Int` is a 64-bit signed integer. Overflow in `+`, `-`, `*`, unary `-`, and `/` or `%` (for example `i64::MIN / -1`) is a runtime error.
++- `Int` `/` and `%` truncate toward zero. A zero divisor is a runtime error.
++- When an `Int` and a `Real` meet in an arithmetic operator, the operation is performed on `Real`.
++- `Real` division or remainder by zero is a runtime error. A `Real` result that is not finite is a runtime error.
++- `Text` supports `+` (concatenation) and ordering comparisons. Ordering follows Unicode code point order.
++- `Bool` supports `and`, `or`, and equality. Both operands of `and` and `or` are always evaluated.
++
++## Output
++
++- `out(value)` writes the value followed by a newline.
++- `Int` and `Bool` print in their usual form. `Text` prints without quotes.
++- `Real` always shows a decimal point, so `6.0` prints as `6.0`, not `6`.
++
++## Errors
++
++Runtime errors print the source position of the failing operation, for example `examples/x.apxl:3:5: runtime error: integer overflow`, and exit with status 1.
++
++## Not yet defined
++
++- Input from the user, file and network access, and standard library functions.
++- Calling a `Unit` function as a statement. The current grammar only accepts assignments, `out`, `return`, and control flow as statements.
++- Byte values. The `Byte` type exists in the IR but has no literals or operations yet.
+diff -ruN orig/Apolix-main/examples/counter.apxl apolix_upload/Apolix-main/examples/counter.apxl
+--- orig/Apolix-main/examples/counter.apxl	1970-01-01 05:30:00.000000000 +0530
++++ apolix_upload/Apolix-main/examples/counter.apxl	2026-12-20 11:48:10.959602664 +0530
+@@ -0,0 +1,13 @@
++.v score = 0
++
++.w score < 3 {
++    .l score
++    score <- score + 1
++}
++
++.c score == 3 {
++    .l "Completed!"
++}
++.e {
++    .l "Not completed"
++}
+diff -ruN orig/Apolix-main/examples/fibonacci.apxl apolix_upload/Apolix-main/examples/fibonacci.apxl
+--- orig/Apolix-main/examples/fibonacci.apxl	1970-01-01 05:30:00.000000000 +0530
++++ apolix_upload/Apolix-main/examples/fibonacci.apxl	2026-12-20 11:48:10.958491935 +0530
+@@ -0,0 +1,14 @@
++apolix "Fibonacci" {
++    fn fib(n: Int) -> Int {
++        when n <= 1 {
++            return n;
++        } else {
++            return fib(n - 1) + fib(n - 2);
++        }
++    }
++
++    main {
++        out(fib(10));
++        out(fib(20));
++    }
++}
+diff -ruN orig/Apolix-main/examples/grades.apxl apolix_upload/Apolix-main/examples/grades.apxl
+--- orig/Apolix-main/examples/grades.apxl	1970-01-01 05:30:00.000000000 +0530
++++ apolix_upload/Apolix-main/examples/grades.apxl	2026-12-20 11:48:10.957208798 +0530
+@@ -0,0 +1,45 @@
++apolix "NumberTools" {
++    fn fib(n: Int) -> Int {
++        when n <= 1 {
++            return n;
++        } else {
++            return fib(n - 1) + fib(n - 2);
++        }
++    }
++
++    fn grade(score: Int) -> Text {
++        when score >= 90 {
++            return "A";
++        } else {
++            when score >= 75 {
++                return "B";
++            } else {
++                when score >= 50 {
++                    return "C";
++                } else {
++                    return "F";
++                }
++            }
++        }
++    }
++
++    fn bonus_text(score: Int) -> Text {
++        when score >= 90 {
++            return "bonus";
++        } else {
++            return "no bonus";
++        }
++    }
++
++    main {
++        out("Score 95 -> " + grade(95) + " (" + bonus_text(95) + ")");
++        out("Score 72 -> " + grade(72) + " (" + bonus_text(72) + ")");
++        out("Score 40 -> " + grade(40) + " (" + bonus_text(40) + ")");
++
++        when fib(10) == 55 {
++            out("fib(10) is 55");
++        } else {
++            out("fib(10) is wrong");
++        }
++    }
++}
+diff -ruN orig/Apolix-main/examples/hello.apxl apolix_upload/Apolix-main/examples/hello.apxl
+--- orig/Apolix-main/examples/hello.apxl	2026-12-20 11:24:29.000000000 +0530
++++ apolix_upload/Apolix-main/examples/hello.apxl	2026-12-20 11:47:21.142476264 +0530
+@@ -1,5 +1,5 @@
+-project "HelloApolix"
+-
+-begin
+-    display "Hello from Apolix!"
+-finish
++apolix "HelloApolix" {
++    main {
++        out("Hello from Apolix!");
++    }
++}

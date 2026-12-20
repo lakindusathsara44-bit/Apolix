@@ -163,13 +163,13 @@ pub fn lower(program: &IrProgram) -> Result<BytecodeProgram, Vec<BytecodeError>>
 
 fn lower_function(f: &IrFunction) -> Result<BytecodeFunction, Vec<BytecodeError>> {
     let mut errors = Vec::new();
-    let blocks: Vec<BytecodeBlock> = f
+    let blocks = f
         .blocks
         .iter()
-        .map(|b| BytecodeBlock {
-            id: b.id,
-            instructions: lower_instructions(&b.instructions, &mut errors),
-            terminator: b.terminator.as_ref().map(lower_terminator),
+        .map(|block| BytecodeBlock {
+            id: block.id,
+            instructions: lower_instructions(&block.instructions, &mut errors),
+            terminator: block.terminator.as_ref().map(lower_terminator),
         })
         .collect();
     if !errors.is_empty() {
@@ -182,45 +182,30 @@ fn lower_function(f: &IrFunction) -> Result<BytecodeFunction, Vec<BytecodeError>
         parameters: f
             .parameters
             .iter()
-            .map(|p| BytecodeParameter {
-                name: p.name.clone(),
-                local: p.local,
-                ty: p.ty.clone(),
-                span: p.span,
+            .map(|parameter| BytecodeParameter {
+                name: parameter.name.clone(),
+                local: parameter.local,
+                ty: parameter.ty.clone(),
+                span: parameter.span,
             })
             .collect(),
         return_type: f.return_type.clone(),
         locals: f
             .locals
             .iter()
-            .map(|l| BytecodeLocal {
-                id: l.id,
-                name: l.name.clone(),
-                ty: l.ty.clone(),
-                mutable: l.mutable,
-                parameter: l.parameter,
-                span: l.span,
+            .map(|local| BytecodeLocal {
+                id: local.id,
+                name: local.name.clone(),
+                ty: local.ty.clone(),
+                mutable: local.mutable,
+                parameter: local.parameter,
+                span: local.span,
             })
             .collect(),
-        blocks: f
-            .blocks
-            .iter()
-            .map(|b| BytecodeBlock {
-                id: b.id,
-                instructions: b
-                    .instructions
-                    .iter()
-                    .map(|i| BytecodeInstruction {
-                        operation: lower_operation(&i.kind, i.result),
-                        span: i.span,
-                    })
-                    .collect(),
-                terminator: b.terminator.as_ref().map(lower_terminator),
-            })
-            .collect(),
+        blocks,
         entry: f.entry,
         span: f.span,
-    }
+    })
 }
 
 fn lower_instructions(

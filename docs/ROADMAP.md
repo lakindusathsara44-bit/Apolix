@@ -43,8 +43,9 @@ This is a plan, not a list of completed features.
 - [x] Initial IR structural validator for entry blocks, terminators, and control-flow targets.
 - [x] Initial typed in-memory bytecode instruction set and IR lowering.
 - [x] Initial bytecode structural verifier for registers, locals, calls, and control flow.
-- [x] APXB 0.1 binary container, bounded encoder/decoder, checksum validation, and file helpers.
-- [ ] Full IR/bytecode SSA dominance, reachability, and backend conformance verification.
+- [x] APXB 0.1/0.2 binary container, bounded encoder/decoder, checksum validation, and file helpers.
+- [x] Bytecode SSA dominance verification and CFG reachability analysis for reachable blocks.
+- [ ] Full IR-level dominance and backend conformance verification.
 - [x] Rust bytecode VM 0.1: verified in-memory execution, control flow, functions/recursion, checked arithmetic, output, and runtime diagnostics.
 - [x] Source-to-bytecode execution through `apolix run <file.apxl>`.
 - [x] End-to-end execution conformance tests for Dot Syntax, Full Syntax, loops, branches, recursion, arithmetic, and runtime errors.

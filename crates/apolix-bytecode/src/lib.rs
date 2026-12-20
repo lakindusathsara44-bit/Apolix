@@ -13,6 +13,14 @@ use std::fmt;
 
 pub const BYTECODE_VERSION: u16 = 2;
 pub const MIN_BYTECODE_VERSION: u16 = 1;
+
+/// Resource ceilings enforced before a bytecode program can reach the VM.
+pub const MAX_FUNCTIONS: usize = 10_000;
+pub const MAX_BLOCKS_PER_FUNCTION: usize = 65_536;
+pub const MAX_LOCALS_PER_FUNCTION: usize = 65_536;
+pub const MAX_REGISTERS_PER_FUNCTION: u32 = 65_536;
+pub const MAX_INSTRUCTIONS_PER_FUNCTION: usize = 1_000_000;
+pub const MAX_ARGUMENTS_PER_CALL: usize = 65_536;
 pub const BYTECODE_MAGIC: [u8; 4] = *b"APXB";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -311,7 +319,7 @@ fn constant_type(c: &Constant) -> IrType {
     }
 }
 
-/// Verify version, blocks, registers, local slots, calls, and return forms.
+/// Verify format version, CFG structure, SSA dominance, signatures, and VM resource ceilings.
 /// Full SSA dominance and runtime safety checks are reserved for the VM verifier.
 pub fn verify(program: &BytecodeProgram) -> Result<(), Vec<BytecodeError>> {
     let mut errors = Vec::new();
@@ -322,6 +330,12 @@ pub fn verify(program: &BytecodeProgram) -> Result<(), Vec<BytecodeError>> {
                 "unsupported bytecode version {}; expected {}",
                 program.version, BYTECODE_VERSION
             ),
+        ));
+    }
+    if program.functions.len().saturating_add(1) > MAX_FUNCTIONS {
+        errors.push(err(
+            program.main.span,
+            format!("function count exceeds limit ({MAX_FUNCTIONS})"),
         ));
     }
     let mut functions = HashMap::new();
@@ -368,6 +382,35 @@ fn verify_function(
     }
     if blocks.len() != f.blocks.len() {
         errors.push(err(f.span, "duplicate block identifier"));
+    }
+    if f.blocks.len() > MAX_BLOCKS_PER_FUNCTION {
+        errors.push(err(
+            f.span,
+            format!("block count exceeds limit ({MAX_BLOCKS_PER_FUNCTION})"),
+        ));
+    }
+    if f.locals.len() > MAX_LOCALS_PER_FUNCTION {
+        errors.push(err(
+            f.span,
+            format!("local count exceeds limit ({MAX_LOCALS_PER_FUNCTION})"),
+        ));
+    }
+    let instruction_count = f.blocks.iter().fold(0usize, |sum, block| {
+        sum.saturating_add(block.instructions.len())
+    });
+    if instruction_count > MAX_INSTRUCTIONS_PER_FUNCTION {
+        errors.push(err(
+            f.span,
+            format!("instruction count exceeds limit ({MAX_INSTRUCTIONS_PER_FUNCTION})"),
+        ));
+    }
+    for (index, local) in f.locals.iter().enumerate() {
+        if local.id.0 as usize != index {
+            errors.push(err(
+                local.span,
+                "local identifiers must be contiguous and match their slots",
+            ));
+        }
     }
     let locals: HashMap<_, _> = f.locals.iter().map(|l| (l.id, l)).collect();
     if locals.len() != f.locals.len() {
@@ -448,6 +491,14 @@ fn verify_function(
                     arguments,
                 } => match functions.get(function) {
                     Some(callee) => {
+                        if arguments.len() > MAX_ARGUMENTS_PER_CALL {
+                            errors.push(err(
+                                span,
+                                format!(
+                                    "call argument count exceeds limit ({MAX_ARGUMENTS_PER_CALL})"
+                                ),
+                            ));
+                        }
                         if arguments.len() != callee.parameters.len() {
                             errors.push(err(span, "call argument count does not match signature"));
                         }
@@ -524,7 +575,226 @@ fn verify_function(
             }
         }
     }
+    verify_ssa_dominance(f, errors);
 }
+
+#[derive(Clone, Copy)]
+struct DefinitionLocation {
+    block: BlockId,
+    instruction: usize,
+}
+
+fn operation_definition(operation: &BytecodeOperation) -> Option<ValueId> {
+    match operation {
+        BytecodeOperation::Constant { destination, .. }
+        | BytecodeOperation::LoadLocal { destination, .. }
+        | BytecodeOperation::Unary { destination, .. }
+        | BytecodeOperation::Binary { destination, .. }
+        | BytecodeOperation::ToText { destination, .. } => Some(*destination),
+        BytecodeOperation::Call { destination, .. } => *destination,
+        BytecodeOperation::StoreLocal { .. } | BytecodeOperation::Output { .. } => None,
+    }
+}
+
+fn operation_uses(operation: &BytecodeOperation) -> Vec<ValueId> {
+    match operation {
+        BytecodeOperation::Constant { .. } | BytecodeOperation::LoadLocal { .. } => Vec::new(),
+        BytecodeOperation::StoreLocal { value, .. } | BytecodeOperation::Output { value } => {
+            vec![*value]
+        }
+        BytecodeOperation::Unary { operand, .. } | BytecodeOperation::ToText { operand, .. } => {
+            vec![*operand]
+        }
+        BytecodeOperation::Binary { left, right, .. } => vec![*left, *right],
+        BytecodeOperation::Call { arguments, .. } => arguments.clone(),
+    }
+}
+
+/// Check that each register use is dominated by its unique definition.
+/// Unreachable blocks are checked for local instruction order, but are not
+/// allowed to establish dominance over reachable code.
+fn verify_ssa_dominance(f: &BytecodeFunction, errors: &mut Vec<BytecodeError>) {
+    let block_ids: HashSet<BlockId> = f.blocks.iter().map(|block| block.id).collect();
+    if !block_ids.contains(&f.entry) || block_ids.len() != f.blocks.len() {
+        return;
+    }
+
+    let blocks: HashMap<BlockId, &BytecodeBlock> =
+        f.blocks.iter().map(|block| (block.id, block)).collect();
+    let mut predecessors: HashMap<BlockId, Vec<BlockId>> = HashMap::new();
+    for block in &f.blocks {
+        let successors: Vec<BlockId> = match block.terminator.as_ref() {
+            Some(BytecodeTerminator::Jump(target)) => vec![*target],
+            Some(BytecodeTerminator::Branch {
+                then_block,
+                else_block,
+                ..
+            }) => {
+                vec![*then_block, *else_block]
+            }
+            Some(
+                BytecodeTerminator::Return(_)
+                | BytecodeTerminator::Halt
+                | BytecodeTerminator::Unreachable,
+            )
+            | None => Vec::new(),
+        };
+        for successor in successors {
+            if block_ids.contains(&successor) {
+                predecessors.entry(successor).or_default().push(block.id);
+            }
+        }
+    }
+
+    // Discover the blocks that can execute from the function entry.
+    let mut reachable = HashSet::new();
+    let mut pending = vec![f.entry];
+    while let Some(id) = pending.pop() {
+        if !reachable.insert(id) {
+            continue;
+        }
+        if let Some(block) = blocks.get(&id) {
+            match block.terminator.as_ref() {
+                Some(BytecodeTerminator::Jump(target)) => pending.push(*target),
+                Some(BytecodeTerminator::Branch {
+                    then_block,
+                    else_block,
+                    ..
+                }) => {
+                    pending.push(*then_block);
+                    pending.push(*else_block);
+                }
+                Some(
+                    BytecodeTerminator::Return(_)
+                    | BytecodeTerminator::Halt
+                    | BytecodeTerminator::Unreachable,
+                )
+                | None => {}
+            }
+        }
+    }
+
+    // Iterative dominator solution for the reachable control-flow graph.
+    let mut dominators: HashMap<BlockId, HashSet<BlockId>> = HashMap::new();
+    for id in &reachable {
+        dominators.insert(
+            *id,
+            if *id == f.entry {
+                HashSet::from([f.entry])
+            } else {
+                reachable.clone()
+            },
+        );
+    }
+    loop {
+        let mut changed = false;
+        for id in reachable.iter().copied().filter(|id| *id != f.entry) {
+            let preds: Vec<BlockId> = predecessors
+                .get(&id)
+                .into_iter()
+                .flatten()
+                .copied()
+                .filter(|pred| reachable.contains(pred))
+                .collect();
+            let mut next = if let Some(first) = preds.first() {
+                dominators.get(first).cloned().unwrap_or_default()
+            } else {
+                HashSet::new()
+            };
+            for pred in preds.iter().skip(1) {
+                if let Some(pred_dominators) = dominators.get(pred) {
+                    next.retain(|candidate| pred_dominators.contains(candidate));
+                } else {
+                    next.clear();
+                }
+            }
+            next.insert(id);
+            if dominators.get(&id) != Some(&next) {
+                dominators.insert(id, next);
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+
+    let mut definitions: HashMap<ValueId, DefinitionLocation> = HashMap::new();
+    for block in &f.blocks {
+        for (index, instruction) in block.instructions.iter().enumerate() {
+            if let Some(value) = operation_definition(&instruction.operation) {
+                definitions.entry(value).or_insert(DefinitionLocation {
+                    block: block.id,
+                    instruction: index,
+                });
+            }
+        }
+    }
+
+    let mut check_use = |value: ValueId, use_block: BlockId, use_index: usize, span: Span| {
+        if value.0 >= MAX_REGISTERS_PER_FUNCTION {
+            errors.push(err(
+                span,
+                format!("register identifier exceeds limit ({MAX_REGISTERS_PER_FUNCTION})"),
+            ));
+            return;
+        }
+        let Some(definition) = definitions.get(&value) else {
+            // The structural/type pass already reports undefined registers.
+            return;
+        };
+        if definition.block == use_block {
+            if definition.instruction >= use_index {
+                errors.push(err(
+                    span,
+                    format!("register %{} is used before its definition", value.0),
+                ));
+            }
+            return;
+        }
+        if !reachable.contains(&use_block) {
+            return;
+        }
+        if !reachable.contains(&definition.block)
+            || !dominators
+                .get(&use_block)
+                .is_some_and(|set| set.contains(&definition.block))
+        {
+            errors.push(err(
+                span,
+                format!(
+                    "definition of register %{} does not dominate its use",
+                    value.0
+                ),
+            ));
+        }
+    };
+
+    for block in &f.blocks {
+        for (index, instruction) in block.instructions.iter().enumerate() {
+            for value in operation_uses(&instruction.operation) {
+                check_use(value, block.id, index, instruction.span);
+            }
+        }
+        let terminator_index = block.instructions.len();
+        if let Some(terminator) = block.terminator.as_ref() {
+            let span = block
+                .instructions
+                .last()
+                .map_or(f.span, |instruction| instruction.span);
+            match terminator {
+                BytecodeTerminator::Branch { condition, .. } => {
+                    check_use(*condition, block.id, terminator_index, span);
+                }
+                BytecodeTerminator::Return(Some(value)) => {
+                    check_use(*value, block.id, terminator_index, span);
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
 fn define(
     id: ValueId,
     actual: IrType,
@@ -533,6 +803,13 @@ fn define(
     defs: &mut HashMap<ValueId, IrType>,
     errors: &mut Vec<BytecodeError>,
 ) {
+    if id.0 >= MAX_REGISTERS_PER_FUNCTION {
+        errors.push(err(
+            span,
+            format!("register identifier exceeds limit ({MAX_REGISTERS_PER_FUNCTION})"),
+        ));
+        return;
+    }
     if &actual != declared {
         errors.push(err(span, "operation result type mismatch"));
     }
@@ -546,6 +823,13 @@ fn value_type(
     defs: &HashMap<ValueId, IrType>,
     errors: &mut Vec<BytecodeError>,
 ) -> Option<IrType> {
+    if id.0 >= MAX_REGISTERS_PER_FUNCTION {
+        errors.push(err(
+            span,
+            format!("register identifier exceeds limit ({MAX_REGISTERS_PER_FUNCTION})"),
+        ));
+        return None;
+    }
     match defs.get(&id) {
         Some(t) => Some(t.clone()),
         None => {
@@ -677,6 +961,133 @@ mod tests {
             span: b.main.span,
         });
         assert!(verify(&b).is_err());
+    }
+
+    #[test]
+    fn rejects_register_use_not_dominated_by_its_definition() {
+        let mut program = compile(".l 1");
+        let span = program.main.span;
+        program.main.blocks = vec![
+            BytecodeBlock {
+                id: BlockId(0),
+                instructions: vec![BytecodeInstruction {
+                    operation: BytecodeOperation::Constant {
+                        destination: ValueId(0),
+                        constant: Constant::Bool(true),
+                    },
+                    span,
+                }],
+                terminator: Some(BytecodeTerminator::Branch {
+                    condition: ValueId(0),
+                    then_block: BlockId(1),
+                    else_block: BlockId(2),
+                }),
+            },
+            BytecodeBlock {
+                id: BlockId(1),
+                instructions: vec![BytecodeInstruction {
+                    operation: BytecodeOperation::Constant {
+                        destination: ValueId(1),
+                        constant: Constant::Int(7),
+                    },
+                    span,
+                }],
+                terminator: Some(BytecodeTerminator::Jump(BlockId(3))),
+            },
+            BytecodeBlock {
+                id: BlockId(2),
+                instructions: vec![BytecodeInstruction {
+                    operation: BytecodeOperation::Output { value: ValueId(1) },
+                    span,
+                }],
+                terminator: Some(BytecodeTerminator::Jump(BlockId(3))),
+            },
+            BytecodeBlock {
+                id: BlockId(3),
+                instructions: Vec::new(),
+                terminator: Some(BytecodeTerminator::Halt),
+            },
+        ];
+        program.main.entry = BlockId(0);
+        let errors =
+            verify(&program).expect_err("one branch cannot use the other branch's register");
+        assert!(
+            errors
+                .iter()
+                .any(|error| error.message.contains("does not dominate"))
+        );
+    }
+
+    #[test]
+    fn accepts_register_defined_in_a_dominating_block() {
+        let mut program = compile(".l 1");
+        let span = program.main.span;
+        program.main.blocks = vec![
+            BytecodeBlock {
+                id: BlockId(0),
+                instructions: vec![
+                    BytecodeInstruction {
+                        operation: BytecodeOperation::Constant {
+                            destination: ValueId(0),
+                            constant: Constant::Bool(true),
+                        },
+                        span,
+                    },
+                    BytecodeInstruction {
+                        operation: BytecodeOperation::Constant {
+                            destination: ValueId(1),
+                            constant: Constant::Int(7),
+                        },
+                        span,
+                    },
+                ],
+                terminator: Some(BytecodeTerminator::Branch {
+                    condition: ValueId(0),
+                    then_block: BlockId(1),
+                    else_block: BlockId(2),
+                }),
+            },
+            BytecodeBlock {
+                id: BlockId(1),
+                instructions: Vec::new(),
+                terminator: Some(BytecodeTerminator::Jump(BlockId(3))),
+            },
+            BytecodeBlock {
+                id: BlockId(2),
+                instructions: Vec::new(),
+                terminator: Some(BytecodeTerminator::Jump(BlockId(3))),
+            },
+            BytecodeBlock {
+                id: BlockId(3),
+                instructions: vec![BytecodeInstruction {
+                    operation: BytecodeOperation::Output { value: ValueId(1) },
+                    span,
+                }],
+                terminator: Some(BytecodeTerminator::Halt),
+            },
+        ];
+        program.main.entry = BlockId(0);
+        assert!(verify(&program).is_ok());
+    }
+
+    #[test]
+    fn rejects_register_ids_above_the_vm_allocation_limit() {
+        let mut program = compile(".l 1");
+        let span = program.main.span;
+        program.main.blocks[0]
+            .instructions
+            .push(BytecodeInstruction {
+                operation: BytecodeOperation::Output {
+                    value: ValueId(MAX_REGISTERS_PER_FUNCTION),
+                },
+                span,
+            });
+        let errors = verify(&program).expect_err("oversized register IDs must be rejected");
+        assert!(
+            errors
+                .iter()
+                .any(|error| error.message.contains("register identifier exceeds limit"))
+        );
     }
 }
 

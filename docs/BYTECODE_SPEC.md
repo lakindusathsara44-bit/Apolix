@@ -1,6 +1,6 @@
 # Apolix Bytecode and APXB File Format 0.2
 
-**Status:** typed bytecode lowering, structural verification, binary encoding/decoding, and file helpers are implemented. VM execution and CLI integration are not implemented.
+**Status:** typed bytecode lowering, APXB 0.1/0.2 encoding and decoding, VM execution, CLI integration, structural/type verification, and SSA dominance checks are implemented.
 
 ## Compilation pipeline
 
@@ -22,19 +22,19 @@ pub fn write_file(path: impl AsRef<Path>, program: &BytecodeProgram) -> Result<(
 pub fn read_file(path: impl AsRef<Path>) -> Result<BytecodeProgram, Vec<BytecodeError>>;
 ```
 
-## APXB 0.1 container
+## APXB container (versions 0.1 and 0.2)
 
 All multi-byte integers are little-endian. The 20-byte header is:
 
 | Offset | Size | Meaning |
 |---:|---:|---|
 | 0 | 4 | ASCII magic `APXB` |
-| 4 | 2 | Format version (1) |
+| 4 | 2 | Format version (1 or 2) |
 | 6 | 2 | Reserved flags (must be zero) |
 | 8 | 8 | Payload length in bytes |
 | 16 | 4 | CRC-32/ISO-HDLC of the payload |
 
-The payload stores the program name, user functions, main function, signatures, locals, blocks, instructions, terminators, constants, IDs, and source spans. Strings are UTF-8 with a 32-bit byte length prefix. Enums use explicit one-byte tags. Booleans accept only 0 or 1. Unknown tags are rejected.
+The payload stores the program name, user functions, main function, signatures, locals, blocks, instructions, terminators, constants, IDs, and source spans. Strings are UTF-8 with a 32-bit byte length prefix. Enums use explicit one-byte tags. Booleans accept only 0 or 1. Unknown tags are rejected. APXB 0.2 adds opcode tag 7 for `ToText`; APXB 0.1 remains readable and cannot contain that opcode.
 
 ## Safety and validation
 
@@ -43,15 +43,18 @@ The payload stores the program name, user functions, main function, signatures, 
 - Maximum collection length: 1,000,000 entries.
 - Checked offset and length arithmetic; truncated and trailing data are rejected.
 - Invalid UTF-8, unknown tags, non-zero reserved flags, unsupported versions, length mismatch, and checksum mismatch are rejected.
-- Decoded bytecode is passed through the structural/type verifier before it is returned.
+- Decoded bytecode is passed through the structural, type, CFG, and SSA verifier before it is returned.
 - Encoding verifies the in-memory program before writing.
+- Reachable blocks are analyzed from the function entry. For each register use, the definition must occur earlier in the same block or its block must dominate the use block.
+- Unreachable blocks are permitted for compiler-generated dead paths; their register uses must still be locally ordered. They cannot establish dominance over reachable blocks.
+- VM allocation ceilings are checked before execution: at most 10,000 functions, 65,536 blocks and locals per function, 65,536 virtual registers per function, 1,000,000 instructions per function, and 65,536 call arguments.
 
 CRC-32 detects accidental corruption; it is **not** a cryptographic signature and does not prove a file is trusted. The VM must still validate all runtime invariants before executing bytecode from an untrusted source.
 
 ## Current boundaries
 
 - APXB 0.2 adds the `ToText` operation. The decoder continues to accept APXB 0.1 files that do not contain version-0.2 operations. Encoders emit version 0.2.
-- The bytecode VM and CLI execution path are implemented. Full SSA dominance and reachability verification remain in progress; no optimizer exists.
+- The bytecode VM and CLI execution path are implemented. Bytecode SSA dominance and CFG reachability analysis are implemented; full IR-level dominance verification and optimization remain future work.
 - No arrays, records, closures, exceptions, async, or Web instructions.
 
 The next milestone is complete SSA dominance, CFG reachability, and resource-bound verification.

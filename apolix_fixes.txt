@@ -1,0 +1,268 @@
+APOLIX - FIX LIST AND SOLUTIONS
+================================
+
+Important: a 100% guarantee is only possible for items that are implemented and
+tested. Each item below is marked:
+
+  DONE-VERIFIED  Implemented, covered by automated tests, and run by hand.
+  DONE-UNVERIFIED Implemented, but the check needs an environment I do not have
+                 here (for example macOS or Windows CI runners).
+  TODO           Not implemented. The solution is designed below, but it is not
+                 yet tested, so it is not a guaranteed fix.
+
+Test command used for every DONE item:
+  cargo test --workspace            -> 75 passed, 0 failed
+  cargo fmt --all -- --check        -> clean
+  cargo clippy --workspace --all-targets -- -D warnings -> clean
+
+
+------------------------------------------------------------------------
+1. Unit functions cannot be called as statements
+   Status: DONE-VERIFIED
+------------------------------------------------------------------------
+Problem
+  `greet("a");` was rejected by the parser with "expected '<-' for assignment".
+  The grammar only accepted assignments as statements that start with a name.
+
+Solution
+  - AST: new statement variant `CoreStatement::Expression { value, span }`.
+  - Parser: a statement that starts with a name is parsed as an expression
+    first. If `<-` follows a plain name, it is an assignment. If the expression
+    is a call, it becomes an expression statement. Anything else is an error:
+    "expected '<-' for assignment or a function call".
+  - Semantics: the expression is checked, and a Unit result is allowed.
+  - IR: call lowering is split into `lower_call`, which returns an optional
+    value. Statements discard that value. Expressions that need a value still
+    report "a Unit-returning call cannot be used where a value is required".
+
+Verified by
+  - unit_function_can_be_called_as_a_statement
+  - value_returning_call_can_be_used_as_a_statement
+  - bare_expression_statement_is_rejected
+
+
+------------------------------------------------------------------------
+2. No way to convert numbers or booleans to Text
+   Status: PARTLY DONE (to_text is DONE-VERIFIED; to_int is TODO)
+------------------------------------------------------------------------
+Problem
+  `"Score: " + 5` is a type error, and there was no conversion function.
+
+Solution (done)
+  - Built-in `to_text(value) -> Text`, for Bool, Int, Real, and Text values.
+  - Semantics checks the argument count and type. It returns a clear error for
+    other types.
+  - IR instruction `ToText`, bytecode operation `ToText`, and a VM arm that
+    uses the same formatting as `out`. So `to_text(3.0)` is "3.0".
+  - A user function cannot redefine the name `to_text`.
+
+Verified by
+  - to_text_converts_every_scalar_type
+  - to_text_result_can_be_compared
+  - dot_command_with_to_text
+  - to_text_rejects_wrong_argument_count_at_compile_time
+  - builtin_name_cannot_be_redefined
+
+Solution (TODO): `to_int(Text) -> Int` and `to_real(Text) -> Real`
+  - Semantics: add the two names to the built-in list, with argument type Text.
+  - IR and bytecode: add `ParseInt` and `ParseReal` operations, similar to ToText.
+  - VM: parse the string. On failure, return a runtime error that includes the
+    text that could not be parsed.
+  - Tests: valid input, invalid input (must be a runtime error, not a panic),
+    and underscores in numbers.
+
+
+------------------------------------------------------------------------
+3. Error messages show no source context
+   Status: DONE-VERIFIED
+------------------------------------------------------------------------
+Problem
+  Diagnostics only showed "line:column: message". The user had to find the line.
+
+Solution
+  - The CLI prints the source line under each diagnostic, with a caret (^)
+    at the error column. Tabs before the caret are kept, so the caret lines up.
+  - Runtime errors use the same format.
+  - Columns count Unicode characters, as the lexer already does.
+
+Verified by
+  - snippet_does_not_panic_on_out_of_range_positions (no panic on bad positions)
+  - Manual runs: a type error, an overflow, and an unexpected character all
+    show the correct caret.
+
+
+------------------------------------------------------------------------
+4. Cargo.lock is not committed
+   Status: DONE-VERIFIED
+------------------------------------------------------------------------
+Problem
+  The lockfile was missing, so builds could resolve different versions.
+
+Solution
+  - Cargo.lock is included in the repository. It has no external dependencies
+    yet, so this mainly records the workspace layout.
+
+Verified by
+  - File exists in the package. `cargo build` and `cargo test` use it.
+
+
+------------------------------------------------------------------------
+5. CI runs on Ubuntu only
+   Status: DONE-UNVERIFIED
+------------------------------------------------------------------------
+Problem
+  The README says cross-platform CI is a goal, but CI only ran on ubuntu-latest.
+
+Solution
+  - The CI matrix now runs ubuntu-latest, macos-latest, and windows-latest.
+  - Formatting is checked on Ubuntu only, because rustfmt output is the same
+    on all systems.
+  - Tests and clippy run on every OS.
+
+Not verified
+  - I could not run GitHub Actions here. Possible problems: path handling in
+    tests on Windows, or line endings. Check the first CI run after pushing.
+
+
+------------------------------------------------------------------------
+6. Example programs can break without anyone noticing
+   Status: DONE-VERIFIED
+------------------------------------------------------------------------
+Problem
+  examples/hello.apxl used the old grammar, and nothing checked the examples.
+
+Solution
+  - hello.apxl now uses the current Full syntax. New examples: fibonacci.apxl,
+    grades.apxl, counter.apxl (Dot syntax).
+  - The test every_example_program_compiles compiles every .apxl file in
+    examples/. It fails if any example stops compiling.
+
+Verified by
+  - every_example_program_compiles
+  - Each example was run with `apolix run` and its output was checked.
+
+
+------------------------------------------------------------------------
+7. Two syntax spellings are described in the docs
+   Status: TODO
+------------------------------------------------------------------------
+Problem
+  LANGUAGE_SPEC.md uses `integer`, `text`, `define ... as`, and `display`.
+  CORE_SYNTAX.md uses `Int`, `Text`, `let`/`var`, and `out`. SYNTAX.md is the
+  old grammar. The README promises one spec.
+
+Solution (design)
+  1. Choose CORE_SYNTAX.md as the only current spec. It is the grammar that the
+     parser implements (parse_core).
+  2. Rewrite LANGUAGE_SPEC.md so its examples and type names match CORE_SYNTAX.md.
+  3. Add a header to SYNTAX.md that marks it as legacy, and link to CORE_SYNTAX.md.
+  4. Keep the old `parse` function only as long as tests use it. Remove it
+     once nothing depends on it.
+  5. Add a test that parses every example in the docs with parse_core, so the
+     docs cannot drift again.
+
+Why it is TODO
+  This changes the language's public wording, so it should be a decision you
+  approve first.
+
+
+------------------------------------------------------------------------
+8. Programs cannot read input
+   Status: TODO
+------------------------------------------------------------------------
+Problem
+  Programs can only print. They cannot ask the user for anything.
+
+Solution (design)
+  - Semantics: built-in `read() -> Text`, which reads one line from input.
+  - IR and bytecode: instruction `ReadLine`.
+  - VM: `run` takes an input reader as a parameter, so tests can pass fixed
+    input. The CLI passes stdin.
+  - Strip the trailing newline (and a carriage return on Windows).
+  - At end of input, return the empty string and do not fail.
+  - Tests: two lines of input, empty input, and a Windows-style newline.
+
+Note
+  Input is also the first step toward interactive programs.
+
+
+------------------------------------------------------------------------
+9. Parser error messages cascade
+   Status: TODO
+------------------------------------------------------------------------
+Problem
+  The old-syntax hello.apxl produced six errors for one problem. Several errors
+  point at the same position.
+
+Solution (design)
+  - When the parser reports an error at a position where it already reported
+    one, drop the second one.
+  - After a failed statement, skip to the next statement boundary before
+    continuing. The recovery code already has synchronize_top_level; use the
+    same idea inside blocks.
+  - Tests: one bad statement inside a block should give one error.
+
+
+------------------------------------------------------------------------
+10. The IR builder can still panic on a bad block index
+   Status: TODO
+------------------------------------------------------------------------
+Problem
+  `current_block` and `current_block_mut` index `self.blocks[...]` directly.
+  This is safe only if the builder always keeps `current` valid.
+
+Solution (design)
+  - Change both functions to use `get` and `get_mut`. On a missing block, record
+    an internal error with `missing_value`-style reporting, and return an
+    unreachable placeholder.
+  - Add a debug test that lowers every example program and checks that no
+    internal error is recorded.
+
+
+------------------------------------------------------------------------
+11. Text values are copied on every read
+   Status: TODO
+------------------------------------------------------------------------
+Problem
+  The VM clones a String each time it reads a register or local. Long strings in
+  loops will be slow.
+
+Solution (design)
+  - Store Text as `Rc<str>` in Value. Cloning then copies a pointer.
+  - Measure before and after with a loop that builds and prints Text, so the
+    gain is confirmed, not assumed.
+
+
+------------------------------------------------------------------------
+12. Missing language features (not bugs, but needed for real programs)
+   Status: TODO, design only
+------------------------------------------------------------------------
+  - Collections (list or array): needs a new type in the type system, index
+    expressions, and runtime storage. Decide the element type rules first.
+  - Structs (records): needs user-defined types, which the docs currently mark
+    "not available yet". Decide field access and equality rules first.
+  - File and network access: must come after input, and needs a permission
+    model before it is safe.
+  - Standard library (math: sqrt, min, max, abs; text: length, split, trim):
+    built-ins in the same style as to_text. Each one needs tests.
+
+Recommended order
+  input (8) -> to_int/to_real (2) -> spec cleanup (7) -> parser recovery (9)
+  -> collections -> structs -> standard library -> files.
+
+
+------------------------------------------------------------------------
+Files changed in this round
+------------------------------------------------------------------------
+  crates/apolix-ast/src/lib.rs            new Expression statement variant
+  crates/apolix-parser/src/core.rs        assignment or call statement
+  crates/apolix-semantics/src/core.rs     statement check, to_text check, reserved name
+  crates/apolix-semantics/src/lib.rs      exports BUILTIN_TO_TEXT
+  crates/apolix-ir/src/lib.rs             lower_call, ToText instruction
+  crates/apolix-bytecode/src/lib.rs       ToText operation and verifier rule
+  crates/apolix-vm/src/lib.rs             ToText execution
+  crates/apolix-vm/tests/execution.rs     new tests (statements, to_text)
+  crates/apolix-cli/src/main.rs           caret snippets
+  .github/workflows/ci.yml                OS matrix
+  docs/RUNTIME_SEMANTICS.md, docs/CORE_SYNTAX.md   updated
+  Cargo.lock                              committed

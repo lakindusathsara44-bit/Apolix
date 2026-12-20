@@ -34,11 +34,11 @@ pub struct BytecodeBlock { pub id: BlockId, pub instructions: Vec<BytecodeInstru
 pub struct BytecodeInstruction { pub operation: BytecodeOperation, pub span: Span }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BytecodeOperation {
-    Constant { destination: ValueId, constant: Constant, ty: IrType },
-    LoadLocal { destination: ValueId, local: LocalId, ty: IrType },
+    Constant { destination: ValueId, constant: Constant },
+    LoadLocal { destination: ValueId, local: LocalId },
     StoreLocal { local: LocalId, value: ValueId },
-    Unary { destination: ValueId, operator: UnaryOperator, operand: ValueId, result_type: IrType },
-    Binary { destination: ValueId, operator: BinaryOperator, left: ValueId, right: ValueId, result_type: IrType },
+    Unary { destination: ValueId, operator: UnaryOperator, operand: ValueId },
+    Binary { destination: ValueId, operator: BinaryOperator, left: ValueId, right: ValueId },
     Call { destination: Option<ValueId>, function: FunctionId, arguments: Vec<ValueId> },
     Output { value: ValueId },
 }
@@ -97,17 +97,17 @@ fn lower_function(f: &IrFunction) -> BytecodeFunction {
 fn lower_operation(kind: &InstructionKind, result: Option<ValueId>) -> BytecodeOperation {
     match kind {
         InstructionKind::Constant(c) => BytecodeOperation::Constant {
-            destination: result.expect("constant result"), constant: c.clone(), ty: constant_type(c),
+            destination: result.expect("constant result"), constant: c.clone(),
         },
         InstructionKind::LoadLocal(local) => BytecodeOperation::LoadLocal {
-            destination: result.expect("load result"), local: *local, ty: IrType::Unit,
+            destination: result.expect("load result"), local: *local,
         },
         InstructionKind::StoreLocal { local, value } => BytecodeOperation::StoreLocal { local: *local, value: *value },
         InstructionKind::Unary { operator, operand } => BytecodeOperation::Unary {
-            destination: result.expect("unary result"), operator: *operator, operand: *operand, result_type: IrType::Unit,
+            destination: result.expect("unary result"), operator: *operator, operand: *operand,
         },
         InstructionKind::Binary { operator, left, right } => BytecodeOperation::Binary {
-            destination: result.expect("binary result"), operator: *operator, left: *left, right: *right, result_type: IrType::Unit,
+            destination: result.expect("binary result"), operator: *operator, left: *left, right: *right,
         },
         InstructionKind::Call { function, arguments } => BytecodeOperation::Call {
             destination: result, function: *function, arguments: arguments.clone(),
@@ -164,9 +164,11 @@ fn verify_function(f: &BytecodeFunction, functions: &HashMap<FunctionId, &Byteco
         for ins in &block.instructions {
             let span = ins.span;
             match &ins.operation {
-                BytecodeOperation::Constant { destination, constant, ty } =>
-                    define(*destination, constant_type(constant), ty, span, &mut defs, errors),
-                BytecodeOperation::LoadLocal { destination, local, .. } => match locals.get(local) {
+                BytecodeOperation::Constant { destination, constant } => {
+                    let ty = constant_type(constant);
+                    define(*destination, ty.clone(), &ty, span, &mut defs, errors);
+                }
+                BytecodeOperation::LoadLocal { destination, local } => match locals.get(local) {
                     Some(l) => define(*destination, l.ty.clone(), &l.ty, span, &mut defs, errors),
                     None => errors.push(err(span, "load references an unknown local")),
                 },
@@ -180,7 +182,7 @@ fn verify_function(f: &BytecodeFunction, functions: &HashMap<FunctionId, &Byteco
                         None => errors.push(err(span, "store references an unknown local")),
                     }
                 },
-                BytecodeOperation::Unary { destination, operator, operand, result_type } => {
+                BytecodeOperation::Unary { destination, operator, operand } => {
                     let ty = value_type(*operand, span, &defs, errors);
                     let expected = match (operator, ty) {
                         (UnaryOperator::Not, Some(IrType::Bool)) => Some(IrType::Bool),
@@ -188,16 +190,16 @@ fn verify_function(f: &BytecodeFunction, functions: &HashMap<FunctionId, &Byteco
                         _ => None,
                     };
                     match expected {
-                        Some(t) => define(*destination, t, result_type, span, &mut defs, errors),
+                        Some(t) => define(*destination, t.clone(), &t, span, &mut defs, errors),
                         None => errors.push(err(span, "invalid unary operand type")),
                     }
                 },
-                BytecodeOperation::Binary { destination, operator, left, right, result_type } => {
+                BytecodeOperation::Binary { destination, operator, left, right } => {
                     let a = value_type(*left, span, &defs, errors);
                     let b = value_type(*right, span, &defs, errors);
                     if let (Some(a), Some(b)) = (a, b) {
                         match binary_type(*operator, &a, &b) {
-                            Some(t) => define(*destination, t, result_type, span, &mut defs, errors),
+                            Some(t) => define(*destination, t.clone(), &t, span, &mut defs, errors),
                             None => errors.push(err(span, "invalid binary operand types")),
                         }
                     }

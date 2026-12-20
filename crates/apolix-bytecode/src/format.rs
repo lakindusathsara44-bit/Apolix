@@ -232,7 +232,10 @@ impl W {
                 self.u8(6);
                 self.value(*value)
             }
-            BytecodeOperation::ToText { destination, operand } => {
+            BytecodeOperation::ToText {
+                destination,
+                operand,
+            } => {
                 self.u8(7);
                 self.value(*destination);
                 self.value(*operand);
@@ -524,7 +527,10 @@ impl<'a> R<'a> {
                 }
             }
             6 => BytecodeOperation::Output { value: self.vid()? },
-            7 => BytecodeOperation::ToText { destination: self.vid()?, operand: self.vid()? },
+            7 => BytecodeOperation::ToText {
+                destination: self.vid()?,
+                operand: self.vid()?,
+            },
             _ => return Err(err("unknown APXB instruction tag")),
         })
     }

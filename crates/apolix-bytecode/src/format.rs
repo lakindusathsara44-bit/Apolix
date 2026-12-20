@@ -628,8 +628,8 @@ pub fn read_file(path: impl AsRef<Path>) -> Result<BytecodeProgram, Vec<Bytecode
     if meta.len() > MAX_FILE as u64 {
         return Err(vec![err("APXB file size limit exceeded")]);
     }
-    let file = fs::File::open(path.as_ref())
-        .map_err(|e| vec![err(format!("APXB open failed: {e}"))])?;
+    let file =
+        fs::File::open(path.as_ref()).map_err(|e| vec![err(format!("APXB open failed: {e}"))])?;
     let mut data = Vec::new();
     file.take((MAX_FILE + 1) as u64)
         .read_to_end(&mut data)

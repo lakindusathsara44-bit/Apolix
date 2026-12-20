@@ -1089,7 +1089,6 @@ mod tests {
                 .any(|error| error.message.contains("register identifier exceeds limit"))
         );
     }
-
 }
 
 #[cfg(test)]

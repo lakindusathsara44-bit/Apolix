@@ -687,12 +687,33 @@ mod tests {
         *crc.last_mut().unwrap() ^= 1;
         assert!(decode(&crc).is_err());
         let mut ver = b.clone();
-        ver[4] = 2;
+        ver[4] = 3;
         assert!(decode(&ver).is_err());
         let mut flags = b;
         flags[6] = 1;
         assert!(decode(&flags).is_err())
     }
+    #[test]
+    fn to_text_operation_round_trips_in_apxb_v2() {
+        let ast = parse_core(r#"apolix "ToText" { main { out(to_text(7)); } }"#).expect("parse");
+        let sem = analyze_core(&ast).expect("semantic");
+        let ir = apolix_ir::lower(&ast, &sem).expect("IR");
+        let program = crate::lower(&ir).expect("bytecode");
+        assert_eq!(program.version, 2);
+        let bytes = encode(&program).expect("encode");
+        assert_eq!(decode(&bytes).expect("decode"), program);
+    }
+
+    #[test]
+    fn apxb_v1_cannot_contain_v2_operations() {
+        let ast = parse_core(r#"apolix "ToText" { main { out(to_text(7)); } }"#).expect("parse");
+        let sem = analyze_core(&ast).expect("semantic");
+        let ir = apolix_ir::lower(&ast, &sem).expect("IR");
+        let mut program = crate::lower(&ir).expect("bytecode");
+        program.version = 1;
+        assert!(crate::verify(&program).is_err());
+    }
+
     #[test]
     fn file_round_trip() {
         let p = sample();

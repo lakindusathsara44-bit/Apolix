@@ -392,10 +392,8 @@ fn verify_function(
                                 (actual, callee.parameters.get(index))
                                 && actual != param.ty
                             {
-                                errors.push(err(
-                                    span,
-                                    "call argument type does not match parameter",
-                                ));
+                                errors
+                                    .push(err(span, "call argument type does not match parameter"));
                             }
                         }
                         match (&callee.return_type, destination) {

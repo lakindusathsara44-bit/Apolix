@@ -553,7 +553,7 @@ impl<'a> FunctionBuilder<'a> {
                     callee,
                     arguments,
                     span,
-                } = value
+                } = value {
                     self.lower_call(callee, arguments, *span);
                 }
             }

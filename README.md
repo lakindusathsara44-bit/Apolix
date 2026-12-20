@@ -59,9 +59,9 @@
 - Semantic Analyzer v0.1: legacy AST checks remain available through `analyze`.
 - Semantic Analyzer 0.2: `analyze_core` checks the new AST, including Dot Syntax, with initial scope, mutability, inference, expression, function, and return checks.
 - Typed IR 0.1: `lower` converts semantically checked core programs into typed virtual values, local slots, functions, and control-flow basic blocks; `validate` checks initial structural invariants.
-- Bytecode 0.1: `apolix-bytecode::lower` translates validated IR into a version-1 in-memory bytecode model; `verify` checks core structural, register, local, call, and control-flow invariants.
+- Bytecode 0.2: `apolix-bytecode::lower` translates validated IR into versioned bytecode; `verify` checks core structural, register, local, call, and control-flow invariants. APXB 0.2 supports `ToText` and can still decode compatible APXB 0.1 files.
 - Apolix Web: design proposal only; no Web DSL parser or HTML/CSS generator exists yet.
-- Bytecode VM 0.1: executes verified APXB instructions with function calls, recursion, checked arithmetic, runtime diagnostics, and a bounded dispatch budget.
+- Bytecode VM 0.2: executes verified APXB instructions with function calls (including call statements), recursion, checked arithmetic, `to_text`, runtime diagnostics, and a bounded dispatch budget.
 - CLI: `apolix check <file.apxl>` checks source files; `apolix run <file.apxl>` compiles and executes them.
 - Full SSA dominance verification, garbage collector, and LLVM backend remain unimplemented.
 

@@ -11,7 +11,7 @@
 - **Implementation language:** Rust
 - **License:** Apache-2.0
 - **Source extension:** `.apxl`
-- **Bytecode extension:** `.apxb` (reserved; binary container/serializer not implemented)
+- **Bytecode extension:** `.apxb` (APXB 0.1 binary container, encoder, decoder, and file helpers implemented)
 - **Project configuration:** `apolix.toml` (schema to be specified)
 - **CLI:** `apolix`
 - **Initial execution target:** custom Apolix bytecode virtual machine
@@ -47,6 +47,7 @@
 - [Core Syntax 0.2](docs/CORE_SYNTAX.md)
 - [Core AST and Parser](docs/CORE_AST.md)
 - [Typed IR 0.1](docs/IR_SPEC.md)
+- [Bytecode and APXB 0.1 Format](docs/BYTECODE_SPEC.md)
 - [Development Roadmap](docs/ROADMAP.md)
 - [Apolix Web Design Proposal](docs/WEB_DESIGN.md)
 

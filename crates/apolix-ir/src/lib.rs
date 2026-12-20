@@ -548,6 +548,11 @@ impl<'a> FunctionBuilder<'a> {
                     self.error(*span, format!("cannot lower unresolved variable '{name}'"));
                 }
             }
+            CoreStatement::Expression { value, .. } => {
+                if let CoreExpression::Call { callee, arguments, span } = value {
+                    self.lower_call(callee, arguments, *span);
+                }
+            }
             CoreStatement::Out { value, span } => {
                 if let Some((value_id, _)) = self.lower_expression(value) {
                     self.emit(InstructionKind::Output(value_id), None, *span);
@@ -749,6 +754,52 @@ impl<'a> FunctionBuilder<'a> {
         self.switch_to(exit_block);
     }
 
+    /// Lowers a named call. Unit results are discarded by expression statements.
+    fn lower_call(
+        &mut self,
+        callee: &CoreExpression,
+        arguments: &[CoreExpression],
+        span: Span,
+    ) -> Option<(Option<ValueId>, IrType)> {
+        let CoreExpression::Identifier(name, _) = callee else {
+            self.error(span, "only named function calls can be lowered");
+            return None;
+        };
+        if name == apolix_semantics::BUILTIN_TO_TEXT && !self.function_ids.contains_key(name) {
+            let [argument] = arguments else {
+                self.error(span, "'to_text' expects exactly 1 argument");
+                return None;
+            };
+            let (value, _) = self.lower_expression(argument)?;
+            let result = self.emit(InstructionKind::ToText(value), Some(IrType::Text), span);
+            return result.map(|value| (Some(value), IrType::Text));
+        }
+        let Some(function) = self.function_ids.get(name).copied() else {
+            self.error(span, format!("cannot lower unresolved function '{name}'"));
+            return None;
+        };
+        let Some(signature) = self.semantic.functions.get(name) else {
+            self.error(span, format!("missing semantic signature for function '{name}'"));
+            return None;
+        };
+        let result_type = IrType::from(&signature.return_type);
+        let mut values = Vec::with_capacity(arguments.len());
+        for argument in arguments {
+            let (value, argument_type) = self.lower_expression(argument)?;
+            if argument_type == IrType::Unit {
+                self.error(argument.span(), "a Unit call cannot be used as an argument value");
+                return None;
+            }
+            values.push(value);
+        }
+        let result = self.emit(
+            InstructionKind::Call { function, arguments: values },
+            (result_type != IrType::Unit).then_some(result_type.clone()),
+            span,
+        );
+        Some((result, result_type))
+    }
+
     fn lower_expression(&mut self, expression: &CoreExpression) -> Option<(ValueId, IrType)> {
         match expression {
             CoreExpression::Integer(raw, span) => {
@@ -845,56 +896,15 @@ impl<'a> FunctionBuilder<'a> {
                 )?;
                 Some((result, result_type))
             }
-            CoreExpression::Call {
-                callee,
-                arguments,
-                span,
-            } => {
-                let CoreExpression::Identifier(name, _) = callee.as_ref() else {
-                    self.error(*span, "only named function calls can be lowered");
-                    return None;
-                };
-                let Some(function) = self.function_ids.get(name).copied() else {
-                    self.error(*span, format!("cannot lower unresolved function '{name}'"));
-                    return None;
-                };
-                let Some(signature) = self.semantic.functions.get(name) else {
-                    self.error(
-                        *span,
-                        format!("missing semantic signature for function '{name}'"),
-                    );
-                    return None;
-                };
-                let result_type = IrType::from(&signature.return_type);
-                let mut values = Vec::with_capacity(arguments.len());
-                for argument in arguments {
-                    let (value, argument_type) = self.lower_expression(argument)?;
-                    if argument_type == IrType::Unit {
-                        self.error(
-                            argument.span(),
-                            "a Unit call cannot be used as an argument value",
-                        );
-                        return None;
+            CoreExpression::Call { callee, arguments, span } => {
+                let (value, result_type) = self.lower_call(callee, arguments, *span)?;
+                match value {
+                    Some(value) => Some((value, result_type)),
+                    None if result_type == IrType::Unit => {
+                        self.error(*span, "a Unit-returning call cannot be used where a value is required");
+                        None
                     }
-                    values.push(value);
-                }
-                let result = self.emit(
-                    InstructionKind::Call {
-                        function,
-                        arguments: values,
-                    },
-                    (result_type != IrType::Unit).then_some(result_type.clone()),
-                    *span,
-                );
-                if result_type == IrType::Unit {
-                    // Unit calls are side effects and intentionally have no SSA result.
-                    self.error(
-                        *span,
-                        "a Unit-returning call cannot be used where a value is required",
-                    );
-                    None
-                } else {
-                    result.map(|value| (value, result_type))
+                    None => None,
                 }
             }
         }

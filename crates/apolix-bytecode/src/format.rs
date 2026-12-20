@@ -4,7 +4,7 @@ use apolix_ir::{
     BinaryOperator, BlockId, Constant, FunctionId, IrType, LocalId, UnaryOperator, ValueId,
 };
 use apolix_lexer::Span;
-use std::{convert::TryFrom, fs, path::Path};
+use std::{convert::TryFrom, fs, io::Read, path::Path};
 
 const HEADER: usize = 20;
 const MAX_FILE: usize = 64 * 1024 * 1024;
@@ -628,7 +628,15 @@ pub fn read_file(path: impl AsRef<Path>) -> Result<BytecodeProgram, Vec<Bytecode
     if meta.len() > MAX_FILE as u64 {
         return Err(vec![err("APXB file size limit exceeded")]);
     }
-    let data = fs::read(path).map_err(|e| vec![err(format!("APXB read failed: {e}"))])?;
+    let file = fs::File::open(path.as_ref())
+        .map_err(|e| vec![err(format!("APXB open failed: {e}"))])?;
+    let mut data = Vec::new();
+    file.take((MAX_FILE + 1) as u64)
+        .read_to_end(&mut data)
+        .map_err(|e| vec![err(format!("APXB read failed: {e}"))])?;
+    if data.len() > MAX_FILE {
+        return Err(vec![err("APXB file size limit exceeded")]);
+    }
     decode(&data)
 }
 
@@ -638,11 +646,16 @@ mod tests {
     use apolix_parser::parse_core;
     use apolix_semantics::analyze_core;
     fn sample() -> BytecodeProgram {
-        let ast=parse_core(r#"apolix "RoundTrip" { main { var n: Int := 4; when n > 1 { out("yes"); } else { out("no"); } loop 2 times { out(n); } } fn twice(x: Int) -> Int { return x * 2; } }"#).expect("parse");
+        let ast=parse_core(r#"apolix "RoundTrip" { main { var n: Int := 4; when n > 1 { out("සිංහල"); } else { out("no"); } loop 2 times { out(n); } } fn twice(x: Int) -> Int { return x * 2; } }"#).expect("parse");
         let sem = analyze_core(&ast).expect("semantic");
         let ir = apolix_ir::lower(&ast, &sem).expect("IR");
         crate::lower(&ir).expect("bytecode")
     }
+    #[test]
+    fn crc32_matches_the_standard_check_vector() {
+        assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
+    }
+
     #[test]
     fn round_trip_preserves_entire_program() {
         let p = sample();

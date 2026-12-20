@@ -339,9 +339,12 @@ pub fn verify(program: &BytecodeProgram) -> Result<(), Vec<BytecodeError>> {
     functions.insert(program.main.id, &program.main);
     for f in functions.values() {
         if program.version < 2
-            && f.blocks.iter().flat_map(|block| &block.instructions).any(|instruction| {
-                matches!(&instruction.operation, BytecodeOperation::ToText { .. })
-            })
+            && f.blocks
+                .iter()
+                .flat_map(|block| &block.instructions)
+                .any(|instruction| {
+                    matches!(&instruction.operation, BytecodeOperation::ToText { .. })
+                })
         {
             errors.push(err(f.span, "ToText requires APXB version 0.2 or newer"));
         }
@@ -474,14 +477,22 @@ fn verify_function(
                 BytecodeOperation::Output { value } => {
                     value_type(*value, span, &defs, errors);
                 }
-                BytecodeOperation::ToText { destination, operand } => {
-                    match value_type(*operand, span, &defs, errors) {
-                        Some(IrType::Int | IrType::Real | IrType::Bool | IrType::Text) => {
-                            define(*destination, IrType::Text, &IrType::Text, span, &mut defs, errors);
-                        }
-                        _ => errors.push(err(span, "ToText operand must be Int, Real, Bool or Text")),
+                BytecodeOperation::ToText {
+                    destination,
+                    operand,
+                } => match value_type(*operand, span, &defs, errors) {
+                    Some(IrType::Int | IrType::Real | IrType::Bool | IrType::Text) => {
+                        define(
+                            *destination,
+                            IrType::Text,
+                            &IrType::Text,
+                            span,
+                            &mut defs,
+                            errors,
+                        );
                     }
-                }
+                    _ => errors.push(err(span, "ToText operand must be Int, Real, Bool or Text")),
+                },
             }
         }
         if let Some(t) = &block.terminator {

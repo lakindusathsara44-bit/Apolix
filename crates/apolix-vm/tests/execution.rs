@@ -219,7 +219,6 @@ fn to_text_rejects_wrong_argument_count() {
     );
 }
 
-
 #[test]
 fn operator_precedence_and_grouping_are_stable() {
     let source = r#"apolix "Precedence" {

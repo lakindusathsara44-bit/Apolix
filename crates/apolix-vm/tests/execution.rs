@@ -230,7 +230,7 @@ fn operator_precedence_and_grouping_are_stable() {
             out(not false and true);
         }
     }"#;
-    assert_eq!(output_of(source), "14\\n20\\ntrue\\ntrue\\n");
+    assert_eq!(output_of(source), "14\n20\ntrue\ntrue\n");
 }
 
 #[test]
@@ -248,7 +248,7 @@ while count < 2 {
     .l "unexpected"
 }
 "#;
-    assert_eq!(output_of(source), "0\\n1\\ndone\\n");
+    assert_eq!(output_of(source), "0\n1\ndone\n");
 }
 
 #[test]
@@ -261,7 +261,7 @@ fn explicit_types_and_exact_assignment_compatibility_are_enforced() {
             out(total);
         }
     }"#;
-    assert_eq!(output_of(source), "3.5\\n");
+    assert_eq!(output_of(source), "3.5\n");
 
     let errors = apolix_compiler::check(
         r#"apolix "Mismatch" { main { let count: Int := true; } }"#,

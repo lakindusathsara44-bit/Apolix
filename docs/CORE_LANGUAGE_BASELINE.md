@@ -31,7 +31,7 @@ The legacy v0.1 parser/AST remains a separate compatibility API. It is not the g
 
 ## 3. Full Syntax grammar (supported subset)
 
-The grammar below describes the parser's supported structural forms. Whitespace and comments are handled lexically. `NL` means one or more line-feed tokens. A semicolon or line feed separates statements.
+The grammar below describes the parser's supported structural forms. Whitespace and comments are handled lexically. `NL` means one or more line-feed tokens. Simple statements must end at a semicolon, line feed, closing block brace, or end of file. Compound statements own their block delimiters and may be followed by separators.
 
 ```ebnf
 program       = separators, "apolix", string, separators, "{",
@@ -79,33 +79,33 @@ separators    = { NL | ";" } ;
 Additional parser constraints:
 - Exactly one `main` block is required.
 - Function declarations are top-level only. Functions are registered before body analysis, so calls to later declarations are allowed.
-- Calls must target a named function; closures, first-class functions, and member calls are not supported.
+- Calls must target a simple named function identifier; closures, first-class functions, member calls, and chained calls are not supported. The parser can construct broader call shapes, but semantic analysis rejects non-identifier callees.
+- The built-in `to_text(value)` converts one `Int`, `Real`, `Bool`, or `Text` value to `Text`; it cannot be redefined.
 - Assignment targets must be simple variable identifiers.
 - A declaration requires an initializer in Full Syntax.
-- A function return type is explicit. A non-`Unit` function must return a value on every statically recognized path. A loop is not treated as a guaranteed return.
+- A function return type is explicit. A non-`Unit` function must contain a return according to the analyzer's current structural rule: a direct return anywhere in the function body, or a `when` whose two non-empty branches each contain a return. This is not full control-flow or path analysis; in particular, nested constructs and statements after an earlier return are not modeled precisely. Loops do not guarantee a return.
 - The grammar is intentionally narrower than the lexer token inventory.
 
 ## 4. Dot Syntax grammar (supported subset)
 
-A file whose first non-separator token is `.` is parsed as a Dot Syntax script. Each command is a statement; statements end at a line feed, semicolon, or end of file. Blocks use braces.
+A file whose first non-separator token is `.` is parsed as a Dot Syntax program with an implicit main block. The parser then accepts the same general statement parser used inside Full Syntax blocks, including assignments, output, conditionals, and loops, alongside the compact commands below. Statements follow the same termination rules as Full Syntax. Function declarations and a Full Syntax program wrapper are not accepted in this form.
 
 ```ebnf
-dot_program = separators, dot_statement, { separators, dot_statement },
-              separators, EOF ;
+dot_program = separators, { statement, separators }, EOF ;
 
-dot_statement = ".l", expression
-              | ".v", identifier, "=", expression
-              | ".c", expression, block, [ ".e", block ]
-              | ".w", expression, block
-              | ".r", expression, block ;
+dot_command = ".l", expression
+            | ".v", identifier, "=", expression
+            | ".c", expression, block, [ ".e", block ]
+            | ".w", expression, block
+            | ".r", expression, block ;
 ```
 
-- `.l` outputs an expression.
-- `.v` declares a mutable, inferred-type variable.
-- `.c` is a conditional; optional `.e` is its alternative branch.
-- `.w` is a while loop.
-- `.r` is a counted repeat loop.
-- Dot Syntax does not currently support function declarations, input commands, imports, or other single-letter commands.
+- `.l` outputs an expression; the shared `out(expression)` statement is also parsed.
+- `.v` declares a mutable, inferred-type variable; the shared `let` and `var` declarations are also parsed.
+- `.c` is a conditional; an optional `.e` block is consumed as its alternative branch only when it immediately follows that `.c` block (separators may appear between them).
+- `.w` is a while loop and `.r` is a counted repeat loop. The shared `when`, `while`, and `loop ... times` forms are also parsed.
+- Assignments use the shared `name <- expression` form. Named function calls are parsed as statements, but a Dot Syntax program cannot declare functions, so calls need an available built-in (currently `to_text` is expression-valued rather than a useful standalone call) and otherwise fail semantic analysis.
+- Input commands, imports, and other single-letter commands are not implemented.
 
 ## 5. Expression precedence
 
@@ -142,13 +142,14 @@ Static rules in the current core analyzer:
 - Function parameters are immutable.
 - Duplicate declarations in one scope are errors; nested blocks may shadow outer bindings.
 - Initializer, assignment, and argument types must match, except for the documented numeric promotion below.
-- `Int`, `Real`, and the reserved `Byte` type are treated as numeric by parts of semantic analysis. Because `Byte` has no complete source/runtime support, programs must use only `Int` and `Real` for numeric work.
+- `Int`, `Real`, and `Byte` are treated as numeric by semantic analysis and parts of lowering/verification. Because `Byte` has no complete source literal/runtime contract, do not rely on it in user programs.
 - Mixed `Int`/`Real` arithmetic produces `Real`; otherwise numeric arithmetic produces `Int`.
 - `+` supports numeric addition or `Text` concatenation.
 - Logical operators require `Bool`; conditions require `Bool`; repeat counts require `Int`.
 - Equality requires matching types. Ordering supports matching numeric types or two `Text` values.
 - `null` is lexed by the lexer but is rejected by core semantic analysis. Nullable/optional types are not implemented.
 - Type inference currently covers local declarations from their initializer. General generic inference and inferred function signatures are not implemented.
+- Assignment, initializer, argument, and return compatibility currently requires exact type equality; mixed numeric operands are promoted for arithmetic, but there is no general implicit numeric conversion at binding boundaries.
 
 ## 7. Runtime behavior currently implemented
 

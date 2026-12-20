@@ -1009,8 +1009,13 @@ mod tests {
             },
         ];
         program.main.entry = BlockId(0);
-        let errors = verify(&program).expect_err("one branch cannot use the other branch's register");
-        assert!(errors.iter().any(|error| error.message.contains("does not dominate")));
+        let errors =
+            verify(&program).expect_err("one branch cannot use the other branch's register");
+        assert!(
+            errors
+                .iter()
+                .any(|error| error.message.contains("does not dominate"))
+        );
     }
 
     #[test]
@@ -1069,14 +1074,20 @@ mod tests {
     fn rejects_register_ids_above_the_vm_allocation_limit() {
         let mut program = compile(".l 1");
         let span = program.main.span;
-        program.main.blocks[0].instructions.push(BytecodeInstruction {
-            operation: BytecodeOperation::Output {
-                value: ValueId(MAX_REGISTERS_PER_FUNCTION),
-            },
-            span,
-        });
+        program.main.blocks[0]
+            .instructions
+            .push(BytecodeInstruction {
+                operation: BytecodeOperation::Output {
+                    value: ValueId(MAX_REGISTERS_PER_FUNCTION),
+                },
+                span,
+            });
         let errors = verify(&program).expect_err("oversized register IDs must be rejected");
-        assert!(errors.iter().any(|error| error.message.contains("register identifier exceeds limit")));
+        assert!(
+            errors
+                .iter()
+                .any(|error| error.message.contains("register identifier exceeds limit"))
+        );
     }
 
 }

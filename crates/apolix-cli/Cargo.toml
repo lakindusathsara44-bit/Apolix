@@ -11,6 +11,8 @@ path = "src/main.rs"
 [dependencies]
 apolix-parser = { path = "../apolix-parser" }
 apolix-semantics = { path = "../apolix-semantics" }
+apolix-compiler = { path = "../apolix-compiler" }
+apolix-vm = { path = "../apolix-vm" }
 
 [lints]
 workspace = true

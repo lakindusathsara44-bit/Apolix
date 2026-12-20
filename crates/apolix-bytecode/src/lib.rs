@@ -390,13 +390,12 @@ fn verify_function(
                             let actual = value_type(*arg, span, &defs, errors);
                             if let (Some(actual), Some(param)) =
                                 (actual, callee.parameters.get(index))
+                                && actual != param.ty
                             {
-                                if actual != param.ty {
-                                    errors.push(err(
-                                        span,
-                                        "call argument type does not match parameter",
-                                    ));
-                                }
+                                errors.push(err(
+                                    span,
+                                    "call argument type does not match parameter",
+                                ));
                             }
                         }
                         match (&callee.return_type, destination) {
@@ -518,7 +517,6 @@ fn err(span: Span, message: impl Into<String>) -> BytecodeError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use apolix_ir;
     use apolix_parser::parse_core;
     use apolix_semantics::analyze_core;
 

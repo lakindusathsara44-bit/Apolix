@@ -53,16 +53,25 @@ fn check_source(source: &str) -> Vec<String> {
     let program = match apolix_parser::parse_core(source) {
         Ok(program) => program,
         Err(CoreParserError::Lexical(errors)) => {
-            return errors.iter().map(|e| format_diagnostic(e.span.line, e.span.column, &e.message)).collect();
+            return errors
+                .iter()
+                .map(|e| format_diagnostic(e.span.line, e.span.column, &e.message))
+                .collect();
         }
         Err(CoreParserError::Syntax(errors)) => {
-            return errors.iter().map(|e| format_diagnostic(e.span.line, e.span.column, &e.message)).collect();
+            return errors
+                .iter()
+                .map(|e| format_diagnostic(e.span.line, e.span.column, &e.message))
+                .collect();
         }
     };
 
     match apolix_semantics::analyze_core(&program) {
         Ok(_) => Vec::new(),
-        Err(errors) => errors.iter().map(|e| format_diagnostic(e.span.line, e.span.column, &e.message)).collect(),
+        Err(errors) => errors
+            .iter()
+            .map(|e| format_diagnostic(e.span.line, e.span.column, &e.message))
+            .collect(),
     }
 }
 

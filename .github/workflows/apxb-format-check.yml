@@ -1,0 +1,32 @@
+name: Temporary APXB format and validation
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "crates/apolix-bytecode/src/format.rs"
+      - ".github/workflows/apxb-format-check.yml"
+permissions:
+  contents: write
+jobs:
+  format-test-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Format workspace
+        run: cargo fmt --all
+      - name: Run workspace tests
+        run: cargo test --workspace
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Commit formatting
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add crates/apolix-bytecode/src/format.rs
+          if ! git diff --cached --quiet; then
+            git commit -m "Format APXB binary format implementation"
+            git push
+          fi

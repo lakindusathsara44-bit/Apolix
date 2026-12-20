@@ -1,0 +1,45 @@
+apolix "NumberTools" {
+    fn fib(n: Int) -> Int {
+        when n <= 1 {
+            return n;
+        } else {
+            return fib(n - 1) + fib(n - 2);
+        }
+    }
+
+    fn grade(score: Int) -> Text {
+        when score >= 90 {
+            return "A";
+        } else {
+            when score >= 75 {
+                return "B";
+            } else {
+                when score >= 50 {
+                    return "C";
+                } else {
+                    return "F";
+                }
+            }
+        }
+    }
+
+    fn bonus_text(score: Int) -> Text {
+        when score >= 90 {
+            return "bonus";
+        } else {
+            return "no bonus";
+        }
+    }
+
+    main {
+        out("Score 95 -> " + grade(95) + " (" + bonus_text(95) + ")");
+        out("Score 72 -> " + grade(72) + " (" + bonus_text(72) + ")");
+        out("Score 40 -> " + grade(40) + " (" + bonus_text(40) + ")");
+
+        when fib(10) == 55 {
+            out("fib(10) is 55");
+        } else {
+            out("fib(10) is wrong");
+        }
+    }
+}

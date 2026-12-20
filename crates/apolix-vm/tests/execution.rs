@@ -176,3 +176,41 @@ fn vm_rejects_invalid_bytecode_before_execution() {
     assert!(error.message.starts_with("invalid bytecode"));
     assert!(output.is_empty());
 }
+
+#[test]
+fn function_calls_can_be_statements() {
+    let source = r#"apolix "Calls" {
+        fn greet(name: Text) -> Unit {
+            out("Hello, " + name);
+            return;
+        }
+        fn double(n: Int) -> Int { return n * 2; }
+        main {
+            greet("Apolix");
+            out(double(4));
+            double(5);
+        }
+    }"#;
+    assert_eq!(output_of(source), "Hello, Apolix\n8\n");
+}
+
+#[test]
+fn to_text_converts_all_supported_scalar_values() {
+    let source = r#"apolix "TextConversion" {
+        main {
+            out(to_text(42));
+            out(to_text(2.5));
+            out(to_text(3.0));
+            out(to_text(true));
+            out(to_text("same"));
+        }
+    }"#;
+    assert_eq!(output_of(source), "42\n2.5\n3.0\ntrue\nsame\n");
+}
+
+#[test]
+fn to_text_rejects_wrong_argument_count() {
+    let errors = apolix_compiler::compile("apolix \"Bad\" { main { out(to_text(1, 2)); } }")
+        .expect_err("to_text accepts exactly one argument");
+    assert!(errors.iter().any(|error| error.message.contains("expects 1")));
+}

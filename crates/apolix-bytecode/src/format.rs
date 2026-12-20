@@ -1,4 +1,4 @@
-//! APXB 0.1 binary container: bounded, little-endian, UTF-8, CRC-32.
+//! APXB 0.1 binary container: bounded, little-endian, UTF-8, and CRC-32.
 use crate::*;
 use apolix_ir::{BinaryOperator, BlockId, Constant, FunctionId, IrType, LocalId, UnaryOperator, ValueId};
 use apolix_lexer::Span;

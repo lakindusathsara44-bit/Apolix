@@ -3,7 +3,10 @@
 //! This is the first in-memory bytecode milestone. Binary .apxb serialization
 //! and VM execution are separate milestones and are not provided here.
 
-use apolix_ir::{validate as validate_ir, BinaryOperator, BlockId, Constant, FunctionId, InstructionKind, IrFunction, IrProgram, IrType, LocalId, Terminator, UnaryOperator, ValueId};
+use apolix_ir::{
+    BinaryOperator, BlockId, Constant, FunctionId, InstructionKind, IrFunction, IrProgram, IrType,
+    LocalId, Terminator, UnaryOperator, ValueId, validate as validate_ir,
+};
 use apolix_lexer::Span;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
@@ -19,49 +22,116 @@ pub struct BytecodeProgram {
     pub main: BytecodeFunction,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BytecodeParameter { pub name: String, pub local: LocalId, pub ty: IrType, pub span: Span }
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BytecodeLocal { pub id: LocalId, pub name: String, pub ty: IrType, pub mutable: bool, pub parameter: bool, pub span: Span }
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BytecodeFunction {
-    pub id: FunctionId, pub name: String, pub parameters: Vec<BytecodeParameter>,
-    pub return_type: IrType, pub locals: Vec<BytecodeLocal>,
-    pub blocks: Vec<BytecodeBlock>, pub entry: BlockId, pub span: Span,
+pub struct BytecodeParameter {
+    pub name: String,
+    pub local: LocalId,
+    pub ty: IrType,
+    pub span: Span,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BytecodeBlock { pub id: BlockId, pub instructions: Vec<BytecodeInstruction>, pub terminator: Option<BytecodeTerminator> }
+pub struct BytecodeLocal {
+    pub id: LocalId,
+    pub name: String,
+    pub ty: IrType,
+    pub mutable: bool,
+    pub parameter: bool,
+    pub span: Span,
+}
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BytecodeInstruction { pub operation: BytecodeOperation, pub span: Span }
+pub struct BytecodeFunction {
+    pub id: FunctionId,
+    pub name: String,
+    pub parameters: Vec<BytecodeParameter>,
+    pub return_type: IrType,
+    pub locals: Vec<BytecodeLocal>,
+    pub blocks: Vec<BytecodeBlock>,
+    pub entry: BlockId,
+    pub span: Span,
+}
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BytecodeBlock {
+    pub id: BlockId,
+    pub instructions: Vec<BytecodeInstruction>,
+    pub terminator: Option<BytecodeTerminator>,
+}
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BytecodeInstruction {
+    pub operation: BytecodeOperation,
+    pub span: Span,
+}
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BytecodeOperation {
-    Constant { destination: ValueId, constant: Constant },
-    LoadLocal { destination: ValueId, local: LocalId },
-    StoreLocal { local: LocalId, value: ValueId },
-    Unary { destination: ValueId, operator: UnaryOperator, operand: ValueId },
-    Binary { destination: ValueId, operator: BinaryOperator, left: ValueId, right: ValueId },
-    Call { destination: Option<ValueId>, function: FunctionId, arguments: Vec<ValueId> },
-    Output { value: ValueId },
+    Constant {
+        destination: ValueId,
+        constant: Constant,
+    },
+    LoadLocal {
+        destination: ValueId,
+        local: LocalId,
+    },
+    StoreLocal {
+        local: LocalId,
+        value: ValueId,
+    },
+    Unary {
+        destination: ValueId,
+        operator: UnaryOperator,
+        operand: ValueId,
+    },
+    Binary {
+        destination: ValueId,
+        operator: BinaryOperator,
+        left: ValueId,
+        right: ValueId,
+    },
+    Call {
+        destination: Option<ValueId>,
+        function: FunctionId,
+        arguments: Vec<ValueId>,
+    },
+    Output {
+        value: ValueId,
+    },
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BytecodeTerminator {
     Jump(BlockId),
-    Branch { condition: ValueId, then_block: BlockId, else_block: BlockId },
-    Return(Option<ValueId>), Halt, Unreachable,
+    Branch {
+        condition: ValueId,
+        then_block: BlockId,
+        else_block: BlockId,
+    },
+    Return(Option<ValueId>),
+    Halt,
+    Unreachable,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BytecodeError { pub message: String, pub span: Span }
+pub struct BytecodeError {
+    pub message: String,
+    pub span: Span,
+}
 impl fmt::Display for BytecodeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}:{}: {}", self.span.line, self.span.column, self.message)
+        write!(
+            f,
+            "{}:{}: {}",
+            self.span.line, self.span.column, self.message
+        )
     }
 }
 impl std::error::Error for BytecodeError {}
 
 /// Convert structurally valid IR to version-1 typed bytecode.
 pub fn lower(program: &IrProgram) -> Result<BytecodeProgram, Vec<BytecodeError>> {
-    validate_ir(program).map_err(|errors| errors.into_iter().map(|e| BytecodeError {
-        message: format!("invalid input IR: {}", e.message), span: e.span,
-    }).collect::<Vec<_>>())?;
+    validate_ir(program).map_err(|errors| {
+        errors
+            .into_iter()
+            .map(|e| BytecodeError {
+                message: format!("invalid input IR: {}", e.message),
+                span: e.span,
+            })
+            .collect::<Vec<_>>()
+    })?;
     let result = BytecodeProgram {
         version: BYTECODE_VERSION,
         name: program.name.clone(),
@@ -74,43 +144,88 @@ pub fn lower(program: &IrProgram) -> Result<BytecodeProgram, Vec<BytecodeError>>
 
 fn lower_function(f: &IrFunction) -> BytecodeFunction {
     BytecodeFunction {
-        id: f.id, name: f.name.clone(),
-        parameters: f.parameters.iter().map(|p| BytecodeParameter {
-            name: p.name.clone(), local: p.local, ty: p.ty.clone(), span: p.span,
-        }).collect(),
+        id: f.id,
+        name: f.name.clone(),
+        parameters: f
+            .parameters
+            .iter()
+            .map(|p| BytecodeParameter {
+                name: p.name.clone(),
+                local: p.local,
+                ty: p.ty.clone(),
+                span: p.span,
+            })
+            .collect(),
         return_type: f.return_type.clone(),
-        locals: f.locals.iter().map(|l| BytecodeLocal {
-            id: l.id, name: l.name.clone(), ty: l.ty.clone(),
-            mutable: l.mutable, parameter: l.parameter, span: l.span,
-        }).collect(),
-        blocks: f.blocks.iter().map(|b| BytecodeBlock {
-            id: b.id,
-            instructions: b.instructions.iter().map(|i| BytecodeInstruction {
-                operation: lower_operation(&i.kind, i.result), span: i.span,
-            }).collect(),
-            terminator: b.terminator.as_ref().map(lower_terminator),
-        }).collect(),
-        entry: f.entry, span: f.span,
+        locals: f
+            .locals
+            .iter()
+            .map(|l| BytecodeLocal {
+                id: l.id,
+                name: l.name.clone(),
+                ty: l.ty.clone(),
+                mutable: l.mutable,
+                parameter: l.parameter,
+                span: l.span,
+            })
+            .collect(),
+        blocks: f
+            .blocks
+            .iter()
+            .map(|b| BytecodeBlock {
+                id: b.id,
+                instructions: b
+                    .instructions
+                    .iter()
+                    .map(|i| BytecodeInstruction {
+                        operation: lower_operation(&i.kind, i.result),
+                        span: i.span,
+                    })
+                    .collect(),
+                terminator: b.terminator.as_ref().map(lower_terminator),
+            })
+            .collect(),
+        entry: f.entry,
+        span: f.span,
     }
 }
 
 fn lower_operation(kind: &InstructionKind, result: Option<ValueId>) -> BytecodeOperation {
     match kind {
         InstructionKind::Constant(c) => BytecodeOperation::Constant {
-            destination: result.expect("constant result"), constant: c.clone(),
+            destination: result.expect("constant result"),
+            constant: c.clone(),
         },
         InstructionKind::LoadLocal(local) => BytecodeOperation::LoadLocal {
-            destination: result.expect("load result"), local: *local,
+            destination: result.expect("load result"),
+            local: *local,
         },
-        InstructionKind::StoreLocal { local, value } => BytecodeOperation::StoreLocal { local: *local, value: *value },
+        InstructionKind::StoreLocal { local, value } => BytecodeOperation::StoreLocal {
+            local: *local,
+            value: *value,
+        },
         InstructionKind::Unary { operator, operand } => BytecodeOperation::Unary {
-            destination: result.expect("unary result"), operator: *operator, operand: *operand,
+            destination: result.expect("unary result"),
+            operator: *operator,
+            operand: *operand,
         },
-        InstructionKind::Binary { operator, left, right } => BytecodeOperation::Binary {
-            destination: result.expect("binary result"), operator: *operator, left: *left, right: *right,
+        InstructionKind::Binary {
+            operator,
+            left,
+            right,
+        } => BytecodeOperation::Binary {
+            destination: result.expect("binary result"),
+            operator: *operator,
+            left: *left,
+            right: *right,
         },
-        InstructionKind::Call { function, arguments } => BytecodeOperation::Call {
-            destination: result, function: *function, arguments: arguments.clone(),
+        InstructionKind::Call {
+            function,
+            arguments,
+        } => BytecodeOperation::Call {
+            destination: result,
+            function: *function,
+            arguments: arguments.clone(),
         },
         InstructionKind::Output(value) => BytecodeOperation::Output { value: *value },
     }
@@ -118,15 +233,27 @@ fn lower_operation(kind: &InstructionKind, result: Option<ValueId>) -> BytecodeO
 fn lower_terminator(t: &Terminator) -> BytecodeTerminator {
     match t {
         Terminator::Jump(b) => BytecodeTerminator::Jump(*b),
-        Terminator::Branch { condition, then_block, else_block } =>
-            BytecodeTerminator::Branch { condition: *condition, then_block: *then_block, else_block: *else_block },
+        Terminator::Branch {
+            condition,
+            then_block,
+            else_block,
+        } => BytecodeTerminator::Branch {
+            condition: *condition,
+            then_block: *then_block,
+            else_block: *else_block,
+        },
         Terminator::Return(v) => BytecodeTerminator::Return(*v),
         Terminator::Halt => BytecodeTerminator::Halt,
         Terminator::Unreachable => BytecodeTerminator::Unreachable,
     }
 }
 fn constant_type(c: &Constant) -> IrType {
-    match c { Constant::Int(_) => IrType::Int, Constant::Real(_) => IrType::Real, Constant::Text(_) => IrType::Text, Constant::Bool(_) => IrType::Bool }
+    match c {
+        Constant::Int(_) => IrType::Int,
+        Constant::Real(_) => IrType::Real,
+        Constant::Text(_) => IrType::Text,
+        Constant::Bool(_) => IrType::Bool,
+    }
 }
 
 /// Verify version, blocks, registers, local slots, calls, and return forms.
@@ -134,37 +261,71 @@ fn constant_type(c: &Constant) -> IrType {
 pub fn verify(program: &BytecodeProgram) -> Result<(), Vec<BytecodeError>> {
     let mut errors = Vec::new();
     if program.version != BYTECODE_VERSION {
-        errors.push(err(program.main.span, format!("unsupported bytecode version {}; expected {}", program.version, BYTECODE_VERSION)));
+        errors.push(err(
+            program.main.span,
+            format!(
+                "unsupported bytecode version {}; expected {}",
+                program.version, BYTECODE_VERSION
+            ),
+        ));
     }
     let mut functions = HashMap::new();
     for f in &program.functions {
-        if functions.insert(f.id, f).is_some() { errors.push(err(f.span, "duplicate function identifier")); }
+        if functions.insert(f.id, f).is_some() {
+            errors.push(err(f.span, "duplicate function identifier"));
+        }
     }
-    if functions.contains_key(&program.main.id) { errors.push(err(program.main.span, "main function identifier collides with a user function")); }
+    if functions.contains_key(&program.main.id) {
+        errors.push(err(
+            program.main.span,
+            "main function identifier collides with a user function",
+        ));
+    }
     functions.insert(program.main.id, &program.main);
-    for f in functions.values() { verify_function(f, &functions, &mut errors); }
-    if errors.is_empty() { Ok(()) } else { Err(errors) }
+    for f in functions.values() {
+        verify_function(f, &functions, &mut errors);
+    }
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors)
+    }
 }
 
-fn verify_function(f: &BytecodeFunction, functions: &HashMap<FunctionId, &BytecodeFunction>, errors: &mut Vec<BytecodeError>) {
+fn verify_function(
+    f: &BytecodeFunction,
+    functions: &HashMap<FunctionId, &BytecodeFunction>,
+    errors: &mut Vec<BytecodeError>,
+) {
     let blocks: HashSet<_> = f.blocks.iter().map(|b| b.id).collect();
-    if !blocks.contains(&f.entry) { errors.push(err(f.span, "entry block does not exist")); }
-    if blocks.len() != f.blocks.len() { errors.push(err(f.span, "duplicate block identifier")); }
+    if !blocks.contains(&f.entry) {
+        errors.push(err(f.span, "entry block does not exist"));
+    }
+    if blocks.len() != f.blocks.len() {
+        errors.push(err(f.span, "duplicate block identifier"));
+    }
     let locals: HashMap<_, _> = f.locals.iter().map(|l| (l.id, l)).collect();
-    if locals.len() != f.locals.len() { errors.push(err(f.span, "duplicate local slot identifier")); }
+    if locals.len() != f.locals.len() {
+        errors.push(err(f.span, "duplicate local slot identifier"));
+    }
     for p in &f.parameters {
         match locals.get(&p.local) {
-            Some(l) if l.parameter && l.ty == p.ty => {},
+            Some(l) if l.parameter && l.ty == p.ty => {}
             _ => errors.push(err(p.span, "parameter does not match its local slot")),
         }
     }
     let mut defs: HashMap<ValueId, IrType> = HashMap::new();
     for block in &f.blocks {
-        if block.terminator.is_none() { errors.push(err(f.span, "block has no terminator")); }
+        if block.terminator.is_none() {
+            errors.push(err(f.span, "block has no terminator"));
+        }
         for ins in &block.instructions {
             let span = ins.span;
             match &ins.operation {
-                BytecodeOperation::Constant { destination, constant } => {
+                BytecodeOperation::Constant {
+                    destination,
+                    constant,
+                } => {
                     let ty = constant_type(constant);
                     define(*destination, ty.clone(), &ty, span, &mut defs, errors);
                 }
@@ -172,29 +333,41 @@ fn verify_function(f: &BytecodeFunction, functions: &HashMap<FunctionId, &Byteco
                     Some(l) => define(*destination, l.ty.clone(), &l.ty, span, &mut defs, errors),
                     None => errors.push(err(span, "load references an unknown local")),
                 },
-                BytecodeOperation::StoreLocal { local, value } => {
-                    match locals.get(local) {
-                        Some(l) => match value_type(*value, span, &defs, errors) {
-                            Some(t) if t == l.ty => {},
-                            Some(_) => errors.push(err(span, "stored value type does not match local type")),
-                            None => {},
-                        },
-                        None => errors.push(err(span, "store references an unknown local")),
-                    }
+                BytecodeOperation::StoreLocal { local, value } => match locals.get(local) {
+                    Some(l) => match value_type(*value, span, &defs, errors) {
+                        Some(t) if t == l.ty => {}
+                        Some(_) => {
+                            errors.push(err(span, "stored value type does not match local type"))
+                        }
+                        None => {}
+                    },
+                    None => errors.push(err(span, "store references an unknown local")),
                 },
-                BytecodeOperation::Unary { destination, operator, operand } => {
+                BytecodeOperation::Unary {
+                    destination,
+                    operator,
+                    operand,
+                } => {
                     let ty = value_type(*operand, span, &defs, errors);
                     let expected = match (operator, ty) {
                         (UnaryOperator::Not, Some(IrType::Bool)) => Some(IrType::Bool),
-                        (UnaryOperator::Positive | UnaryOperator::Negative, Some(t @ (IrType::Int | IrType::Real | IrType::Byte))) => Some(t),
+                        (
+                            UnaryOperator::Positive | UnaryOperator::Negative,
+                            Some(t @ (IrType::Int | IrType::Real | IrType::Byte)),
+                        ) => Some(t),
                         _ => None,
                     };
                     match expected {
                         Some(t) => define(*destination, t.clone(), &t, span, &mut defs, errors),
                         None => errors.push(err(span, "invalid unary operand type")),
                     }
-                },
-                BytecodeOperation::Binary { destination, operator, left, right } => {
+                }
+                BytecodeOperation::Binary {
+                    destination,
+                    operator,
+                    left,
+                    right,
+                } => {
                     let a = value_type(*left, span, &defs, errors);
                     let b = value_type(*right, span, &defs, errors);
                     if let (Some(a), Some(b)) = (a, b) {
@@ -203,75 +376,144 @@ fn verify_function(f: &BytecodeFunction, functions: &HashMap<FunctionId, &Byteco
                             None => errors.push(err(span, "invalid binary operand types")),
                         }
                     }
-                },
-                BytecodeOperation::Call { destination, function, arguments } => match functions.get(function) {
+                }
+                BytecodeOperation::Call {
+                    destination,
+                    function,
+                    arguments,
+                } => match functions.get(function) {
                     Some(callee) => {
-                        if arguments.len() != callee.parameters.len() { errors.push(err(span, "call argument count does not match signature")); }
+                        if arguments.len() != callee.parameters.len() {
+                            errors.push(err(span, "call argument count does not match signature"));
+                        }
                         for (index, arg) in arguments.iter().enumerate() {
                             let actual = value_type(*arg, span, &defs, errors);
-                            if let (Some(actual), Some(param)) = (actual, callee.parameters.get(index)) {
-                                if actual != param.ty { errors.push(err(span, "call argument type does not match parameter")); }
+                            if let (Some(actual), Some(param)) =
+                                (actual, callee.parameters.get(index))
+                            {
+                                if actual != param.ty {
+                                    errors.push(err(
+                                        span,
+                                        "call argument type does not match parameter",
+                                    ));
+                                }
                             }
                         }
                         match (&callee.return_type, destination) {
-                            (IrType::Unit, None) => {},
-                            (IrType::Unit, Some(_)) => errors.push(err(span, "Unit call must not define a register")),
-                            (_, None) => errors.push(err(span, "non-Unit call must define a register")),
+                            (IrType::Unit, None) => {}
+                            (IrType::Unit, Some(_)) => {
+                                errors.push(err(span, "Unit call must not define a register"))
+                            }
+                            (_, None) => {
+                                errors.push(err(span, "non-Unit call must define a register"))
+                            }
                             (ty, Some(id)) => define(*id, ty.clone(), ty, span, &mut defs, errors),
                         }
-                    },
+                    }
                     None => errors.push(err(span, "call references an unknown function")),
                 },
-                BytecodeOperation::Output { value } => { value_type(*value, span, &defs, errors); },
+                BytecodeOperation::Output { value } => {
+                    value_type(*value, span, &defs, errors);
+                }
             }
         }
         if let Some(t) = &block.terminator {
             match t {
                 BytecodeTerminator::Jump(target) => target_check(*target, &blocks, f.span, errors),
-                BytecodeTerminator::Branch { condition, then_block, else_block } => {
-                    if value_type(*condition, f.span, &defs, errors) != Some(IrType::Bool) { errors.push(err(f.span, "branch condition must be Bool")); }
+                BytecodeTerminator::Branch {
+                    condition,
+                    then_block,
+                    else_block,
+                } => {
+                    if value_type(*condition, f.span, &defs, errors) != Some(IrType::Bool) {
+                        errors.push(err(f.span, "branch condition must be Bool"));
+                    }
                     target_check(*then_block, &blocks, f.span, errors);
                     target_check(*else_block, &blocks, f.span, errors);
-                },
+                }
                 BytecodeTerminator::Return(value) => match (value, &f.return_type) {
-                    (None, IrType::Unit) => {},
-                    (Some(id), ty) if value_type(*id, f.span, &defs, errors).as_ref() == Some(ty) => {},
-                    _ => errors.push(err(f.span, "return value does not match function return type")),
+                    (None, IrType::Unit) => {}
+                    (Some(id), ty)
+                        if value_type(*id, f.span, &defs, errors).as_ref() == Some(ty) => {}
+                    _ => errors.push(err(
+                        f.span,
+                        "return value does not match function return type",
+                    )),
                 },
-                BytecodeTerminator::Halt if f.name == "__apolix_main" => {},
+                BytecodeTerminator::Halt if f.name == "__apolix_main" => {}
                 BytecodeTerminator::Halt => errors.push(err(f.span, "Halt is only valid in main")),
-                BytecodeTerminator::Unreachable => {},
+                BytecodeTerminator::Unreachable => {}
             }
         }
     }
 }
-fn define(id: ValueId, actual: IrType, declared: &IrType, span: Span, defs: &mut HashMap<ValueId, IrType>, errors: &mut Vec<BytecodeError>) {
-    if &actual != declared { errors.push(err(span, "operation result type mismatch")); }
-    if defs.insert(id, actual).is_some() { errors.push(err(span, "virtual register is defined more than once")); }
-}
-fn value_type(id: ValueId, span: Span, defs: &HashMap<ValueId, IrType>, errors: &mut Vec<BytecodeError>) -> Option<IrType> {
-    match defs.get(&id) {
-        Some(t) => Some(t.clone()),
-        None => { errors.push(err(span, "reference to undefined virtual register")); None }
+fn define(
+    id: ValueId,
+    actual: IrType,
+    declared: &IrType,
+    span: Span,
+    defs: &mut HashMap<ValueId, IrType>,
+    errors: &mut Vec<BytecodeError>,
+) {
+    if &actual != declared {
+        errors.push(err(span, "operation result type mismatch"));
+    }
+    if defs.insert(id, actual).is_some() {
+        errors.push(err(span, "virtual register is defined more than once"));
     }
 }
-fn target_check(id: BlockId, blocks: &HashSet<BlockId>, span: Span, errors: &mut Vec<BytecodeError>) {
-    if !blocks.contains(&id) { errors.push(err(span, "control-flow target does not exist")); }
+fn value_type(
+    id: ValueId,
+    span: Span,
+    defs: &HashMap<ValueId, IrType>,
+    errors: &mut Vec<BytecodeError>,
+) -> Option<IrType> {
+    match defs.get(&id) {
+        Some(t) => Some(t.clone()),
+        None => {
+            errors.push(err(span, "reference to undefined virtual register"));
+            None
+        }
+    }
+}
+fn target_check(
+    id: BlockId,
+    blocks: &HashSet<BlockId>,
+    span: Span,
+    errors: &mut Vec<BytecodeError>,
+) {
+    if !blocks.contains(&id) {
+        errors.push(err(span, "control-flow target does not exist"));
+    }
 }
 fn binary_type(op: BinaryOperator, a: &IrType, b: &IrType) -> Option<IrType> {
     use BinaryOperator::*;
     let numeric = |t: &IrType| matches!(t, IrType::Int | IrType::Real | IrType::Byte);
     match op {
         Add if a == &IrType::Text && b == &IrType::Text => Some(IrType::Text),
-        Add | Subtract | Multiply | Divide | Remainder if numeric(a) && numeric(b) =>
-            Some(if a == &IrType::Real || b == &IrType::Real { IrType::Real } else { IrType::Int }),
+        Add | Subtract | Multiply | Divide | Remainder if numeric(a) && numeric(b) => {
+            Some(if a == &IrType::Real || b == &IrType::Real {
+                IrType::Real
+            } else {
+                IrType::Int
+            })
+        }
         And | Or if a == &IrType::Bool && b == &IrType::Bool => Some(IrType::Bool),
         Equal | NotEqual if a == b => Some(IrType::Bool),
-        Less | LessEqual | Greater | GreaterEqual if a == b && (numeric(a) || a == &IrType::Text) => Some(IrType::Bool),
+        Less | LessEqual | Greater | GreaterEqual
+            if a == b && (numeric(a) || a == &IrType::Text) =>
+        {
+            Some(IrType::Bool)
+        }
         _ => None,
     }
 }
-fn err(span: Span, message: impl Into<String>) -> BytecodeError { BytecodeError { message: message.into(), span } }
+fn err(span: Span, message: impl Into<String>) -> BytecodeError {
+    BytecodeError {
+        message: message.into(),
+        span,
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -291,28 +533,54 @@ mod tests {
     fn lowers_dot_hello_world() {
         let b = compile(".l \"Hello world\"");
         assert_eq!(b.version, BYTECODE_VERSION);
-        assert!(matches!(b.main.blocks[0].instructions[0].operation, BytecodeOperation::Constant { .. }));
-        assert!(matches!(b.main.blocks[0].instructions[1].operation, BytecodeOperation::Output { .. }));
+        assert!(matches!(
+            b.main.blocks[0].instructions[0].operation,
+            BytecodeOperation::Constant { .. }
+        ));
+        assert!(matches!(
+            b.main.blocks[0].instructions[1].operation,
+            BytecodeOperation::Output { .. }
+        ));
         assert_eq!(b.main.blocks[0].terminator, Some(BytecodeTerminator::Halt));
     }
     #[test]
     fn lowers_variables_and_arithmetic() {
         let b = compile("var score: Int := 2; score <- score + 3; out(score);");
         assert_eq!(b.main.locals.len(), 1);
-        assert!(b.main.blocks[0].instructions.iter().any(|i| matches!(i.operation, BytecodeOperation::Binary { operator: BinaryOperator::Add, .. })));
+        assert!(b.main.blocks[0].instructions.iter().any(|i| matches!(
+            i.operation,
+            BytecodeOperation::Binary {
+                operator: BinaryOperator::Add,
+                ..
+            }
+        )));
     }
     #[test]
     fn lowers_functions_and_calls() {
-        let b = compile(r#"apolix "P" { main { let result := add(4, 5); out(result); } fn add(a: Int, b: Int) -> Int { return a + b; } }"#);
+        let b = compile(
+            r#"apolix "P" { main { let result := add(4, 5); out(result); } fn add(a: Int, b: Int) -> Int { return a + b; } }"#,
+        );
         assert_eq!(b.functions.len(), 1);
         assert_eq!(b.functions[0].parameters.len(), 2);
-        assert!(b.main.blocks[0].instructions.iter().any(|i| matches!(i.operation, BytecodeOperation::Call { .. })));
+        assert!(
+            b.main.blocks[0]
+                .instructions
+                .iter()
+                .any(|i| matches!(i.operation, BytecodeOperation::Call { .. }))
+        );
     }
     #[test]
     fn lowers_branches_and_loops() {
-        let b = compile(r#"apolix "P" { main { var n: Int := 2; when n > 0 { out(n); } else { out(0); } loop 2 times { out(n); } while n > 0 { n <- n - 1; } } }"#);
+        let b = compile(
+            r#"apolix "P" { main { var n: Int := 2; when n > 0 { out(n); } else { out(0); } loop 2 times { out(n); } while n > 0 { n <- n - 1; } } }"#,
+        );
         assert!(b.main.blocks.len() >= 10);
-        assert!(b.main.blocks.iter().any(|block| matches!(block.terminator, Some(BytecodeTerminator::Branch { .. }))));
+        assert!(
+            b.main
+                .blocks
+                .iter()
+                .any(|block| matches!(block.terminator, Some(BytecodeTerminator::Branch { .. })))
+        );
     }
     #[test]
     fn rejects_unsupported_versions() {
@@ -324,7 +592,9 @@ mod tests {
     fn rejects_undefined_registers() {
         let mut b = compile(".l 1");
         b.main.blocks[0].instructions.push(BytecodeInstruction {
-            operation: BytecodeOperation::Output { value: ValueId(999) },
+            operation: BytecodeOperation::Output {
+                value: ValueId(999),
+            },
             span: b.main.span,
         });
         assert!(verify(&b).is_err());

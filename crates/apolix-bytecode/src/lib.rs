@@ -598,3 +598,6 @@ mod tests {
         assert!(verify(&b).is_err());
     }
 }
+
+mod format;
+pub use format::{decode, encode, read_file, write_file};

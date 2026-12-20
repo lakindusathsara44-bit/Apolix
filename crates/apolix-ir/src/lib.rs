@@ -549,7 +549,11 @@ impl<'a> FunctionBuilder<'a> {
                 }
             }
             CoreStatement::Expression { value, .. } => {
-                if let CoreExpression::Call { callee, arguments, span } = value {
+                if let CoreExpression::Call {
+                    callee,
+                    arguments,
+                    span,
+                } = value
                     self.lower_call(callee, arguments, *span);
                 }
             }
@@ -779,7 +783,10 @@ impl<'a> FunctionBuilder<'a> {
             return None;
         };
         let Some(signature) = self.semantic.functions.get(name) else {
-            self.error(span, format!("missing semantic signature for function '{name}'"));
+            self.error(
+                span,
+                format!("missing semantic signature for function '{name}'"),
+            );
             return None;
         };
         let result_type = IrType::from(&signature.return_type);
@@ -787,13 +794,19 @@ impl<'a> FunctionBuilder<'a> {
         for argument in arguments {
             let (value, argument_type) = self.lower_expression(argument)?;
             if argument_type == IrType::Unit {
-                self.error(argument.span(), "a Unit call cannot be used as an argument value");
+                self.error(
+                    argument.span(),
+                    "a Unit call cannot be used as an argument value",
+                );
                 return None;
             }
             values.push(value);
         }
         let result = self.emit(
-            InstructionKind::Call { function, arguments: values },
+            InstructionKind::Call {
+                function,
+                arguments: values,
+            },
             (result_type != IrType::Unit).then_some(result_type.clone()),
             span,
         );
@@ -896,12 +909,19 @@ impl<'a> FunctionBuilder<'a> {
                 )?;
                 Some((result, result_type))
             }
-            CoreExpression::Call { callee, arguments, span } => {
+            CoreExpression::Call {
+                callee,
+                arguments,
+                span,
+            } => {
                 let (value, result_type) = self.lower_call(callee, arguments, *span)?;
                 match value {
                     Some(value) => Some((value, result_type)),
                     None if result_type == IrType::Unit => {
-                        self.error(*span, "a Unit-returning call cannot be used where a value is required");
+                        self.error(
+                            *span,
+                            "a Unit-returning call cannot be used where a value is required",
+                        );
                         None
                     }
                     None => None,

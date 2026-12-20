@@ -232,6 +232,11 @@ impl W {
                 self.u8(6);
                 self.value(*value)
             }
+            BytecodeOperation::ToText { destination, operand } => {
+                self.u8(7);
+                self.value(*destination);
+                self.value(*operand);
+            }
         }
         Ok(())
     }
@@ -519,6 +524,7 @@ impl<'a> R<'a> {
                 }
             }
             6 => BytecodeOperation::Output { value: self.vid()? },
+            7 => BytecodeOperation::ToText { destination: self.vid()?, operand: self.vid()? },
             _ => return Err(err("unknown APXB instruction tag")),
         })
     }
@@ -589,7 +595,7 @@ pub fn decode(bytes: &[u8]) -> Result<BytecodeProgram, Vec<BytecodeError>> {
         return Err(vec![err("invalid APXB magic")]);
     }
     let version = u16::from_le_bytes(bytes[4..6].try_into().expect("header length checked"));
-    if version != BYTECODE_VERSION {
+    if !(MIN_BYTECODE_VERSION..=BYTECODE_VERSION).contains(&version) {
         return Err(vec![err(format!("unsupported APXB version {version}"))]);
     }
     if u16::from_le_bytes(bytes[6..8].try_into().expect("header length checked")) != 0 {

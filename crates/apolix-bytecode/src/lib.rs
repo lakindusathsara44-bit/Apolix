@@ -319,7 +319,7 @@ fn constant_type(c: &Constant) -> IrType {
     }
 }
 
-/// Verify version, blocks, registers, local slots, calls, and return forms.
+/// Verify format version, CFG structure, SSA dominance, signatures, and VM resource ceilings.
 /// Full SSA dominance and runtime safety checks are reserved for the VM verifier.
 pub fn verify(program: &BytecodeProgram) -> Result<(), Vec<BytecodeError>> {
     let mut errors = Vec::new();

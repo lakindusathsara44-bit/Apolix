@@ -254,13 +254,20 @@ fn lower_operation(
             operator: *operator,
             operand: *operand,
         },
-        InstructionKind::Binary { operator, left, right } => BytecodeOperation::Binary {
+        InstructionKind::Binary {
+            operator,
+            left,
+            right,
+        } => BytecodeOperation::Binary {
             destination: require_result(result, "binary")?,
             operator: *operator,
             left: *left,
             right: *right,
         },
-        InstructionKind::Call { function, arguments } => BytecodeOperation::Call {
+        InstructionKind::Call {
+            function,
+            arguments,
+        } => BytecodeOperation::Call {
             destination: result,
             function: *function,
             arguments: arguments.clone(),

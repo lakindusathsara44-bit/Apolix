@@ -332,7 +332,7 @@ pub fn verify(program: &BytecodeProgram) -> Result<(), Vec<BytecodeError>> {
             ),
         ));
     }
-    if program.functions.len() > MAX_FUNCTIONS {
+    if program.functions.len().saturating_add(1) > MAX_FUNCTIONS {
         errors.push(err(program.main.span, format!("function count exceeds limit ({MAX_FUNCTIONS})")));
     }
     let mut functions = HashMap::new();

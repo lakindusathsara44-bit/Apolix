@@ -51,13 +51,12 @@ declaration   = ("let" | "var"), identifier, [ ":", type ], ":=", expression ;
 assignment    = identifier, "<-", expression ;
 output        = "out", "(", expression, ")" ;
 return_stmt   = "return", [ expression ] ;
-call_stmt     = named_call ;
+call_stmt     = identifier, "(", [ arguments ], ")" ;
 when_stmt     = "when", expression, block, [ "else", block ] ;
 loop_stmt     = "loop", expression, "times", block ;
 while_stmt    = "while", expression, block ;
 
-type          = "Text" | "Int" | "Real" | "Bool" | "Byte" | "Unit"
-              | identifier ;
+type          = "Text" | "Int" | "Real" | "Bool" | "Byte" | "Unit" ;
 
 expression    = logical_or ;
 logical_or    = logical_and, { "or", logical_and } ;
@@ -80,6 +79,8 @@ Additional parser constraints:
 - Exactly one `main` block is required.
 - Function declarations are top-level only. Functions are registered before body analysis, so calls to later declarations are allowed.
 - Calls must target a simple named function identifier; closures, first-class functions, member calls, and chained calls are not supported. The parser can construct broader call shapes, but semantic analysis rejects non-identifier callees.
+- The parser accepts identifier-shaped type names, but semantic analysis rejects named types because user-defined types do not exist yet. The grammar above therefore lists only the supported primitive type spellings.
+- `return` is syntactically accepted in any block, but semantic analysis permits it only inside a function. A `Unit` function may use bare `return`; a non-`Unit` function must return a compatible value.
 - The built-in `to_text(value)` converts one `Int`, `Real`, `Bool`, or `Text` value to `Text`; it cannot be redefined.
 - Assignment targets must be simple variable identifiers.
 - A declaration requires an initializer in Full Syntax.

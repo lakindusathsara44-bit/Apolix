@@ -599,10 +599,12 @@ fn operation_definition(operation: &BytecodeOperation) -> Option<ValueId> {
 fn operation_uses(operation: &BytecodeOperation) -> Vec<ValueId> {
     match operation {
         BytecodeOperation::Constant { .. } | BytecodeOperation::LoadLocal { .. } => Vec::new(),
-        BytecodeOperation::StoreLocal { value, .. }
-        | BytecodeOperation::Output { value } => vec![*value],
-        BytecodeOperation::Unary { operand, .. }
-        | BytecodeOperation::ToText { operand, .. } => vec![*operand],
+        BytecodeOperation::StoreLocal { value, .. } | BytecodeOperation::Output { value } => {
+            vec![*value]
+        }
+        BytecodeOperation::Unary { operand, .. } | BytecodeOperation::ToText { operand, .. } => {
+            vec![*operand]
+        }
         BytecodeOperation::Binary { left, right, .. } => vec![*left, *right],
         BytecodeOperation::Call { arguments, .. } => arguments.clone(),
     }
@@ -623,12 +625,18 @@ fn verify_ssa_dominance(f: &BytecodeFunction, errors: &mut Vec<BytecodeError>) {
     for block in &f.blocks {
         let successors: Vec<BlockId> = match block.terminator.as_ref() {
             Some(BytecodeTerminator::Jump(target)) => vec![*target],
-            Some(BytecodeTerminator::Branch { then_block, else_block, .. }) => {
+            Some(BytecodeTerminator::Branch {
+                then_block,
+                else_block,
+                ..
+            }) => {
                 vec![*then_block, *else_block]
             }
-            Some(BytecodeTerminator::Return(_)
-            | BytecodeTerminator::Halt
-            | BytecodeTerminator::Unreachable)
+            Some(
+                BytecodeTerminator::Return(_)
+                | BytecodeTerminator::Halt
+                | BytecodeTerminator::Unreachable,
+            )
             | None => Vec::new(),
         };
         for successor in successors {
@@ -648,13 +656,19 @@ fn verify_ssa_dominance(f: &BytecodeFunction, errors: &mut Vec<BytecodeError>) {
         if let Some(block) = blocks.get(&id) {
             match block.terminator.as_ref() {
                 Some(BytecodeTerminator::Jump(target)) => pending.push(*target),
-                Some(BytecodeTerminator::Branch { then_block, else_block, .. }) => {
+                Some(BytecodeTerminator::Branch {
+                    then_block,
+                    else_block,
+                    ..
+                }) => {
                     pending.push(*then_block);
                     pending.push(*else_block);
                 }
-                Some(BytecodeTerminator::Return(_)
-                | BytecodeTerminator::Halt
-                | BytecodeTerminator::Unreachable)
+                Some(
+                    BytecodeTerminator::Return(_)
+                    | BytecodeTerminator::Halt
+                    | BytecodeTerminator::Unreachable,
+                )
                 | None => {}
             }
         }
@@ -764,7 +778,10 @@ fn verify_ssa_dominance(f: &BytecodeFunction, errors: &mut Vec<BytecodeError>) {
         }
         let terminator_index = block.instructions.len();
         if let Some(terminator) = block.terminator.as_ref() {
-            let span = block.instructions.last().map_or(f.span, |instruction| instruction.span);
+            let span = block
+                .instructions
+                .last()
+                .map_or(f.span, |instruction| instruction.span);
             match terminator {
                 BytecodeTerminator::Branch { condition, .. } => {
                     check_use(*condition, block.id, terminator_index, span);

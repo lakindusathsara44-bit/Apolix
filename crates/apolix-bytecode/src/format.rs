@@ -15,7 +15,6 @@ fn err(s: impl Into<String>) -> BytecodeError { BytecodeError { message:s.into()
 struct W(Vec<u8>);
 impl W {
  fn u8(&mut self,v:u8){self.0.push(v)}
- fn u16(&mut self,v:u16){self.0.extend(v.to_le_bytes())}
  fn u32(&mut self,v:u32){self.0.extend(v.to_le_bytes())}
  fn u64(&mut self,v:u64){self.0.extend(v.to_le_bytes())}
  fn i64(&mut self,v:i64){self.0.extend(v.to_le_bytes())}
@@ -50,7 +49,6 @@ struct R<'a>{b:&'a[u8],p:usize}
 impl<'a> R<'a>{
  fn take(&mut self,n:usize)->Result<&'a[u8],BytecodeError>{let e=self.p.checked_add(n).ok_or_else(||err("APXB offset overflow"))?;if e>self.b.len(){return Err(err("truncated APXB payload"))}let s=&self.b[self.p..e];self.p=e;Ok(s)}
  fn u8(&mut self)->Result<u8,BytecodeError>{Ok(self.take(1)?[0])}
- fn u16(&mut self)->Result<u16,BytecodeError>{Ok(u16::from_le_bytes(self.take(2)?.try_into().expect("fixed size")))}
  fn u32(&mut self)->Result<u32,BytecodeError>{Ok(u32::from_le_bytes(self.take(4)?.try_into().expect("fixed size")))}
  fn u64(&mut self)->Result<u64,BytecodeError>{Ok(u64::from_le_bytes(self.take(8)?.try_into().expect("fixed size")))}
  fn i64(&mut self)->Result<i64,BytecodeError>{Ok(i64::from_le_bytes(self.take(8)?.try_into().expect("fixed size")))}

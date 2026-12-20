@@ -8,5 +8,9 @@ license.workspace = true
 name = "apolix"
 path = "src/main.rs"
 
+[dependencies]
+apolix-parser = { path = "../apolix-parser" }
+apolix-semantics = { path = "../apolix-semantics" }
+
 [lints]
 workspace = true

@@ -7,11 +7,11 @@
 ## Project decisions
 
 - **Language:** Apolix
-- **Specification baseline:** ALS 1.0 (design baseline; not a stable language release)
+- **Specification baseline:** ALS 0.2 (implementation-aligned baseline; not a stable 1.0 language release)
 - **Implementation language:** Rust
 - **License:** Apache-2.0
 - **Source extension:** `.apxl`
-- **Bytecode extension:** `.apxb` (APXB 0.1 binary container, encoder, decoder, and file helpers implemented)
+- **Bytecode extension:** `.apxb` (current encoder emits APXB 0.2; decoder accepts supported APXB 0.1/0.2 files)
 - **Project configuration:** `apolix.toml` (schema to be specified)
 - **CLI:** `apolix`
 - **Initial execution target:** custom Apolix bytecode virtual machine
@@ -48,7 +48,7 @@
 - [Core Syntax 0.2](docs/CORE_SYNTAX.md)
 - [Core AST and Parser](docs/CORE_AST.md)
 - [Typed IR 0.1](docs/IR_SPEC.md)
-- [Bytecode and APXB 0.1 Format](docs/BYTECODE_SPEC.md)
+- [Bytecode and APXB 0.2 Format](docs/BYTECODE_SPEC.md)
 - [Development Roadmap](docs/ROADMAP.md)
 - [Apolix Web Design Proposal](docs/WEB_DESIGN.md)
 

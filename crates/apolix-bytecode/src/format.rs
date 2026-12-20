@@ -7,7 +7,7 @@ use std::{convert::TryFrom, fs, path::Path};
 const HEADER: usize = 20;
 const MAX_FILE: usize = 64 * 1024 * 1024;
 const MAX_STRING: usize = 16 * 1024 * 1024;
-const MAX_ITEMS: usize = 1_000_000;
+const MAX_ITEMS: usize = 100_000;
 
 fn span0() -> Span { Span { start:0, end:0, line:1, column:1, end_line:1, end_column:1 } }
 fn err(s: impl Into<String>) -> BytecodeError { BytecodeError { message:s.into(), span:span0() } }

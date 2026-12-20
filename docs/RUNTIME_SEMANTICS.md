@@ -1,4 +1,4 @@
-# Runtime Semantics (VM 0.1)
+# Runtime Semantics (VM 0.2)
 
 **Status:** implementation notes for the in-memory bytecode VM in `apolix-vm`. These choices fill gaps that the language specification does not yet define. They may change before the grammar and type system are frozen.
 
@@ -32,5 +32,5 @@ Runtime errors print the source position of the failing operation, for example `
 ## Not yet defined
 
 - Input from the user, file and network access, and standard library functions.
-- Calling a `Unit` function as a statement. The current grammar only accepts assignments, `out`, `return`, and control flow as statements.
+
 - Byte values. The `Byte` type exists in the IR but has no literals or operations yet.

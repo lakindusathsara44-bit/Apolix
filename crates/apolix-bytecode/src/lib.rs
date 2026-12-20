@@ -11,7 +11,8 @@ use apolix_lexer::Span;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
-pub const BYTECODE_VERSION: u16 = 1;
+pub const BYTECODE_VERSION: u16 = 2;
+pub const MIN_BYTECODE_VERSION: u16 = 1;
 pub const BYTECODE_MAGIC: [u8; 4] = *b"APXB";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -91,6 +92,10 @@ pub enum BytecodeOperation {
     },
     Output {
         value: ValueId,
+    },
+    ToText {
+        destination: ValueId,
+        operand: ValueId,
     },
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -273,6 +278,10 @@ fn lower_operation(
             arguments: arguments.clone(),
         },
         InstructionKind::Output(value) => BytecodeOperation::Output { value: *value },
+        InstructionKind::ToText(operand) => BytecodeOperation::ToText {
+            destination: require_result(result, "to_text")?,
+            operand: *operand,
+        },
     })
 }
 
@@ -306,7 +315,7 @@ fn constant_type(c: &Constant) -> IrType {
 /// Full SSA dominance and runtime safety checks are reserved for the VM verifier.
 pub fn verify(program: &BytecodeProgram) -> Result<(), Vec<BytecodeError>> {
     let mut errors = Vec::new();
-    if program.version != BYTECODE_VERSION {
+    if !(MIN_BYTECODE_VERSION..=BYTECODE_VERSION).contains(&program.version) {
         errors.push(err(
             program.main.span,
             format!(
@@ -329,6 +338,13 @@ pub fn verify(program: &BytecodeProgram) -> Result<(), Vec<BytecodeError>> {
     }
     functions.insert(program.main.id, &program.main);
     for f in functions.values() {
+        if program.version < 2
+            && f.blocks.iter().flat_map(|block| &block.instructions).any(|instruction| {
+                matches!(instruction.operation, BytecodeOperation::ToText { .. })
+            })
+        {
+            errors.push(err(f.span, "ToText requires APXB version 0.2 or newer"));
+        }
         verify_function(f, &functions, &mut errors);
     }
     if errors.is_empty() {
@@ -457,6 +473,14 @@ fn verify_function(
                 },
                 BytecodeOperation::Output { value } => {
                     value_type(*value, span, &defs, errors);
+                }
+                BytecodeOperation::ToText { destination, operand } => {
+                    match value_type(*operand, span, &defs, errors) {
+                        Some(IrType::Int | IrType::Real | IrType::Bool | IrType::Text) => {
+                            define(*destination, IrType::Text, &IrType::Text, span, &mut defs, errors);
+                        }
+                        _ => errors.push(err(span, "ToText operand must be Int, Real, Bool or Text")),
+                    }
                 }
             }
         }

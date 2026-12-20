@@ -340,7 +340,7 @@ pub fn verify(program: &BytecodeProgram) -> Result<(), Vec<BytecodeError>> {
     for f in functions.values() {
         if program.version < 2
             && f.blocks.iter().flat_map(|block| &block.instructions).any(|instruction| {
-                matches!(instruction.operation, BytecodeOperation::ToText { .. })
+                matches!(&instruction.operation, BytecodeOperation::ToText { .. })
             })
         {
             errors.push(err(f.span, "ToText requires APXB version 0.2 or newer"));

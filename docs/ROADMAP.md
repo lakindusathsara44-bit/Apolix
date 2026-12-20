@@ -25,8 +25,11 @@ This is a plan, not a list of completed features.
 - [x] Parser v0.1: project structure, declarations, assignments, display/return, conditionals, loops, functions, calls, and Pratt expressions.
 - [x] Parser unit tests for the hello program, precedence, nested blocks/functions, and malformed syntax.
 - [ ] Expand core semantic conformance tests and refine diagnostics.
+- [x] CLI source snippets show diagnostic carets.
 - [x] Initial name resolution and static type checker (Semantic Analyzer v0.1).
 - [ ] Freeze grammar and diagnostic format.
+- [x] Function calls can be used as expression statements; unused return values are discarded.
+- [x] Built-in `to_text` converts scalar values to Text (APXB 0.2).
 
 ## Future profile — Apolix Web
 - [x] Record initial Web DSL design proposal (not implemented).

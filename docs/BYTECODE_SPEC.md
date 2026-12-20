@@ -40,13 +40,13 @@ The payload stores the program name, user functions, main function, signatures, 
 
 - Maximum complete file size: 64 MiB.
 - Maximum individual string: 16 MiB.
-- Maximum collection length: 1,000,000 entries.
+- Maximum collection length: 100,000 entries.
 - Checked offset and length arithmetic; truncated and trailing data are rejected.
 - Invalid UTF-8, unknown tags, non-zero reserved flags, unsupported versions, length mismatch, and checksum mismatch are rejected.
 - Decoded bytecode is passed through the structural, type, CFG, and SSA verifier before it is returned.
 - Encoding verifies the in-memory program before writing.
 - Reachable blocks are analyzed from the function entry. For each register use, the definition must occur earlier in the same block or its block must dominate the use block.
-- Unreachable blocks are permitted for compiler-generated dead paths; their register uses must still be locally ordered. They cannot establish dominance over reachable blocks.
+- Unreachable blocks are permitted for compiler-generated dead paths. Same-block register uses must still be locally ordered; inter-block dominance is enforced for reachable blocks only. Unreachable definitions can never dominate a reachable use.
 - VM allocation ceilings are checked before execution: at most 10,000 functions, 65,536 blocks and locals per function, 65,536 virtual registers per function, 1,000,000 instructions per function, and 65,536 call arguments.
 
 CRC-32 detects accidental corruption; it is **not** a cryptographic signature and does not prove a file is trusted. The VM must still validate all runtime invariants before executing bytecode from an untrusted source.
@@ -57,4 +57,4 @@ CRC-32 detects accidental corruption; it is **not** a cryptographic signature an
 - The bytecode VM and CLI execution path are implemented. Bytecode SSA dominance and CFG reachability analysis are implemented; full IR-level dominance verification and optimization remain future work.
 - No arrays, records, closures, exceptions, async, or Web instructions.
 
-The next milestone is complete SSA dominance, CFG reachability, and resource-bound verification.
+The next milestones are full IR-level dominance verification, backend conformance checks, and optimization.

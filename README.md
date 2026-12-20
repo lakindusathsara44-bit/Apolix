@@ -2,7 +2,7 @@
 
 **Apolix** is an independent, general-purpose programming language designed around readable original syntax, static typing, functional and imperative programming, automatic memory management, and multiple execution modes.
 
-> **Current status:** early compiler frontend, typed IR, and initial binary bytecode format implementation. Parser 0.2 accepts Full Syntax and compact Dot Syntax; core semantic analysis checks scopes, mutability, inferred types, expressions, function calls, and returns; `apolix-ir` lowers supported core programs into typed basic blocks; `apolix-bytecode` translates that IR into versioned bytecode structures, verifies register/local/call/control-flow invariants, and encodes/decodes bounded `.apxb` files with a length-checked header and CRC-32. Bytecode cannot yet be executed by a VM.
+> **Current status:** early compiler frontend, typed IR, and initial binary bytecode format implementation. Parser 0.2 accepts Full Syntax and compact Dot Syntax; core semantic analysis checks scopes, mutability, inferred types, expressions, function calls, and returns; `apolix-ir` lowers supported core programs into typed basic blocks; `apolix-bytecode` translates that IR into versioned bytecode structures, verifies register/local/call/control-flow invariants, and encodes/decodes bounded `.apxb` files with a length-checked header and CRC-32. The bytecode VM executes verified programs in memory, and `apolix run <file.apxl>` runs source files.
 
 ## Project decisions
 
@@ -61,10 +61,11 @@
 - Typed IR 0.1: `lower` converts semantically checked core programs into typed virtual values, local slots, functions, and control-flow basic blocks; `validate` checks initial structural invariants.
 - Bytecode 0.1: `apolix-bytecode::lower` translates validated IR into a version-1 in-memory bytecode model; `verify` checks core structural, register, local, call, and control-flow invariants.
 - Apolix Web: design proposal only; no Web DSL parser or HTML/CSS generator exists yet.
-- CLI: `apolix check <file.apxl>` parses and semantically checks a source file and reports diagnostics.
-- Full SSA dominance verification, program execution (interpreter and bytecode VM), garbage collector, and LLVM backend remain unimplemented.
+- Bytecode VM 0.1: executes verified APXB instructions with function calls, recursion, checked arithmetic, runtime diagnostics, and a bounded dispatch budget.
+- CLI: `apolix check <file.apxl>` checks source files; `apolix run <file.apxl>` compiles and executes them.
+- Full SSA dominance verification, garbage collector, and LLVM backend remain unimplemented.
 
-See [ROADMAP.md](docs/ROADMAP.md). The current parser is not an executable compiler.
+See [ROADMAP.md](docs/ROADMAP.md). The language and runtime are early-stage; syntax and runtime semantics may evolve before a stable release.
 
 ## License
 

@@ -1,0 +1,13 @@
+.v score = 0
+
+.w score < 3 {
+    .l score
+    score <- score + 1
+}
+
+.c score == 3 {
+    .l "Completed!"
+}
+.e {
+    .l "Not completed"
+}

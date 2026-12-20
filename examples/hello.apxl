@@ -1,5 +1,5 @@
-project "HelloApolix"
-
-begin
-    display "Hello from Apolix!"
-finish
+apolix "HelloApolix" {
+    main {
+        out("Hello from Apolix!");
+    }
+}

@@ -6,7 +6,12 @@ license.workspace = true
 
 [dependencies]
 apolix-bytecode = { path = "../apolix-bytecode" }
+apolix-ir = { path = "../apolix-ir" }
+apolix-lexer = { path = "../apolix-lexer" }
 apolix-memory = { path = "../apolix-memory" }
+
+[dev-dependencies]
+apolix-compiler = { path = "../apolix-compiler" }
 
 [lints]
 workspace = true

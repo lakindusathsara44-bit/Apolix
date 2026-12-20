@@ -1,0 +1,14 @@
+apolix "Fibonacci" {
+    fn fib(n: Int) -> Int {
+        when n <= 1 {
+            return n;
+        } else {
+            return fib(n - 1) + fib(n - 2);
+        }
+    }
+
+    main {
+        out(fib(10));
+        out(fib(20));
+    }
+}

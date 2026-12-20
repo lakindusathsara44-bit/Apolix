@@ -21,7 +21,7 @@ A one-line program needs no wrapper or `main` block:
 .l "Hello world"
 ```
 
-Supported commands are `.l` (output), `.v` (mutable inferred declaration), `.c` (conditional), `.e` (alternative branch), `.w` (while loop), and `.r` (counted repeat). Other command letters, including input and function declarations, are not implemented.
+The compact commands are `.l` (output), `.v` (mutable inferred declaration), `.c` (conditional), `.e` (alternative branch attached to `.c`), `.w` (while loop), and `.r` (counted repeat). The Dot parser also accepts shared core statements such as `let`, `var`, `name <- value`, `out(...)`, `when`, `while`, and `loop ... times`. `.e` is not a standalone statement. Input commands, imports, and function declarations are not implemented in Dot Syntax.
 
 ## Full Syntax
 

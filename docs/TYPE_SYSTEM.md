@@ -23,7 +23,8 @@ The exact supported rules are maintained in [Core Language Baseline 0.2](CORE_LA
 - Local declarations may infer their type from the initializer.
 - Full Syntax distinguishes immutable `let` from mutable `var`; Dot Syntax `.v` declares a mutable variable.
 - Function parameters are immutable.
-- Assignments, initializers, and function arguments are type-checked.
+- Initializers, assignments, function arguments, and return values are type-checked using exact type compatibility; mixed numeric arithmetic promotion does not imply general implicit conversions.
+- The built-in `to_text(value)` converts one `Int`, `Real`, `Bool`, or `Text` value to `Text` and cannot be redefined.
 - Mixed `Int` and `Real` arithmetic promotes to `Real`.
 - Conditions and logical operations require `Bool`; counted-loop counts require `Int`.
 - `null` is lexed but rejected by core semantic analysis. Nullable types are not implemented.

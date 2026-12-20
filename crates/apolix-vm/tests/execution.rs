@@ -263,10 +263,9 @@ fn explicit_types_and_exact_assignment_compatibility_are_enforced() {
     }"#;
     assert_eq!(output_of(source), "3.5\n");
 
-    let errors = apolix_compiler::check(
-        r#"apolix "Mismatch" { main { let count: Int := true; } }"#,
-    )
-    .expect_err("Bool must not be assigned to Int");
+    let errors =
+        apolix_compiler::check(r#"apolix "Mismatch" { main { let count: Int := true; } }"#)
+            .expect_err("Bool must not be assigned to Int");
     assert!(
         errors
             .iter()
@@ -277,36 +276,33 @@ fn explicit_types_and_exact_assignment_compatibility_are_enforced() {
 
 #[test]
 fn parser_requires_statement_separators() {
-    let errors = apolix_compiler::check(
-        r#"apolix "Separator" { main { out(1) out(2); } }"#,
-    )
-    .expect_err("adjacent statements without a separator must be rejected");
+    let errors = apolix_compiler::check(r#"apolix "Separator" { main { out(1) out(2); } }"#)
+        .expect_err("adjacent statements without a separator must be rejected");
     assert!(
-        errors.iter().any(|error| {
-            error.message == "expected ';' or a line break after statement"
-        }),
+        errors
+            .iter()
+            .any(|error| { error.message == "expected ';' or a line break after statement" }),
         "unexpected diagnostics: {errors:?}"
     );
 }
 
 #[test]
 fn unsupported_null_literal_is_rejected_by_the_parser() {
-    let errors = apolix_compiler::check(
-        r#"apolix "Null" { main { out(null); } }"#,
-    )
-    .expect_err("null is tokenized but is not a supported core expression");
+    let errors = apolix_compiler::check(r#"apolix "Null" { main { out(null); } }"#)
+        .expect_err("null is tokenized but is not a supported core expression");
     assert!(
-        errors.iter().any(|error| error.message == "expected expression"),
+        errors
+            .iter()
+            .any(|error| error.message == "expected expression"),
         "unexpected diagnostics: {errors:?}"
     );
 }
 
 #[test]
 fn unknown_named_types_are_rejected_semantically() {
-    let errors = apolix_compiler::check(
-        r#"apolix "NamedType" { main { let value: Customer := 1; } }"#,
-    )
-    .expect_err("user-defined types are not implemented");
+    let errors =
+        apolix_compiler::check(r#"apolix "NamedType" { main { let value: Customer := 1; } }"#)
+            .expect_err("user-defined types are not implemented");
     assert!(
         errors
             .iter()
@@ -317,10 +313,8 @@ fn unknown_named_types_are_rejected_semantically() {
 
 #[test]
 fn return_is_rejected_outside_a_function() {
-    let errors = apolix_compiler::check(
-        r#"apolix "Return" { main { return 1; } }"#,
-    )
-    .expect_err("return is only valid inside a function");
+    let errors = apolix_compiler::check(r#"apolix "Return" { main { return 1; } }"#)
+        .expect_err("return is only valid inside a function");
     assert!(
         errors
             .iter()

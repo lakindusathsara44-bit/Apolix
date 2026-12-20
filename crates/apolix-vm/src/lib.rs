@@ -15,9 +15,8 @@
 //! - Nested calls are limited to [`MAX_CALL_DEPTH`] frames.
 
 use apolix_bytecode::{
-    verify,
     BytecodeBlock, BytecodeFunction, BytecodeInstruction, BytecodeOperation, BytecodeProgram,
-    BytecodeTerminator,
+    BytecodeTerminator, verify,
 };
 use apolix_ir::{BinaryOperator, BlockId, Constant, FunctionId, UnaryOperator, ValueId};
 use apolix_lexer::Span;

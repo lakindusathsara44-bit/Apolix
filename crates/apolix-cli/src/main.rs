@@ -167,7 +167,7 @@ fn print_snippet(source: &str, line: usize, column: usize) {
 
 #[cfg(test)]
 mod tests {
-    use super::{snippet_lines, PipeTolerantWriter};
+    use super::{PipeTolerantWriter, snippet_lines};
     use apolix_compiler::check;
     use std::io::{self, Write};
 

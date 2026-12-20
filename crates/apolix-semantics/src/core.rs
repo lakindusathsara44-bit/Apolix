@@ -23,6 +23,9 @@ pub struct CoreSemanticModel {
 
 /// Analyze either a full-syntax or Dot-Syntax program after parsing it with
 /// `apolix_parser::parse_core`.
+/// Name of the built-in conversion function `to_text(value) -> Text`.
+pub const BUILTIN_TO_TEXT: &str = "to_text";
+
 pub fn analyze_core(program: &CoreProgram) -> Result<CoreSemanticModel, Vec<SemanticError>> {
     CoreAnalyzer::new().run(program)
 }
@@ -53,6 +56,13 @@ impl CoreAnalyzer {
     fn run(mut self, program: &CoreProgram) -> Result<CoreSemanticModel, Vec<SemanticError>> {
         // Register every signature first, so forward calls are supported.
         for function in &program.functions {
+            if function.name == BUILTIN_TO_TEXT {
+                self.error(
+                    function.span,
+                    format!("'{BUILTIN_TO_TEXT}' is a built-in function and cannot be redefined"),
+                );
+                continue;
+            }
             if self.functions.contains_key(&function.name) {
                 self.error(
                     function.span,
@@ -196,6 +206,9 @@ impl CoreAnalyzer {
                         }
                     }
                 }
+            }
+            S::Expression { value, .. } => {
+                self.expression(value);
             }
             S::Out { value, .. } => {
                 if self.expression(value) == Some(T::Unit) {
@@ -373,6 +386,9 @@ impl CoreAnalyzer {
                     }
                     return None;
                 };
+                if name.as_str() == BUILTIN_TO_TEXT && !self.functions.contains_key(name) {
+                    return self.check_to_text(arguments, *span);
+                }
                 let Some(signature) = self.functions.get(name).cloned() else {
                     self.error(*span, format!("unknown function '{name}'"));
                     for argument in arguments {
@@ -399,6 +415,30 @@ impl CoreAnalyzer {
                     }
                 }
                 Some(signature.return_type)
+            }
+        }
+    }
+
+    /// Checks a call to the built-in `to_text`, which converts a scalar value to Text.
+    fn check_to_text(&mut self, arguments: &[E], span: Span) -> Option<T> {
+        let [argument] = arguments else {
+            self.error(
+                span,
+                format!(
+                    "'{BUILTIN_TO_TEXT}' expects 1 argument(s), got {}",
+                    arguments.len()
+                ),
+            );
+            return None;
+        };
+        match self.expression(argument)? {
+            T::Int | T::Real | T::Bool | T::Text => Some(T::Text),
+            other => {
+                self.error(
+                    argument.span(),
+                    format!("'{BUILTIN_TO_TEXT}' cannot convert a value of type {other:?}"),
+                );
+                None
             }
         }
     }

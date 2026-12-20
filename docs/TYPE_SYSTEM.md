@@ -1,26 +1,43 @@
 # Apolix Type System
 
-**Status:** design outline; not implemented.
+**Status:** partial implementation in the 0.2 core compiler; advanced type-system features remain design work.
 
-Apolix is planned as a statically typed language with principled type inference. ML-family ideas inform the design: algebraic data types, pattern matching, and predictable inference.
+The current type system is statically checked. The compiler supports primitive values and local initializer-based inference, but it does not yet implement a complete general-purpose type system.
 
-## Initial type candidates
-- `integer`
-- `decimal`
-- `boolean`
-- `text`
-- `byte`
-- `unit`
-- Optional types, lists, maps, tuples, and user-defined data types (to be specified).
+## Current core types
 
-## Required decisions
-1. Integer widths, overflow, division, and conversion.
-2. Floating-point precision and exceptional values.
-3. Implicit numeric conversions, if any.
-4. Nullability and optional-value representation.
-5. Function parameter and return inference.
-6. Generic type parameters and constraints.
-7. Pattern-match exhaustiveness.
-8. Type-error diagnostics.
+| Type | Status |
+|---|---|
+| `Int` | Implemented as signed 64-bit integer. |
+| `Real` | Implemented as IEEE-754 binary64. |
+| `Text` | Implemented as UTF-8 text. |
+| `Bool` | Implemented as boolean. |
+| `Unit` | Used for functions without a returned value. |
+| `Byte` | Token/type representation exists, but source-level values and runtime operations are incomplete. |
+| Named types | Parser representation exists; user-defined types are not implemented. |
 
-The catch-all type name `number` is not frozen; distinct integer and decimal types are preferred.
+The exact supported rules are maintained in [Core Language Baseline 0.2](CORE_LANGUAGE_BASELINE.md).
+
+## Current checking rules
+
+- Local declarations may infer their type from the initializer.
+- Full Syntax distinguishes immutable `let` from mutable `var`; Dot Syntax `.v` declares a mutable variable.
+- Function parameters are immutable.
+- Initializers, assignments, function arguments, and return values are type-checked using exact type compatibility; mixed numeric arithmetic promotion does not imply general implicit conversions.
+- The built-in `to_text(value)` converts one `Int`, `Real`, `Bool`, or `Text` value to `Text` and cannot be redefined.
+- Mixed `Int` and `Real` arithmetic promotes to `Real`.
+- Conditions and logical operations require `Bool`; counted-loop counts require `Int`.
+- `null` is lexed but rejected by core semantic analysis. Nullable types are not implemented.
+- General generic inference, user-defined types, collections, and pattern matching are not implemented.
+
+## Planned extensions (not currently supported)
+
+- Optional types and explicit absence handling.
+- Lists, arrays, maps, sets, and tuples.
+- Records and algebraic data types.
+- Generics and constraints.
+- Exhaustive pattern matching.
+- A complete and stable numeric conversion policy.
+- Improved type diagnostics and a dedicated type-system conformance suite.
+
+Do not use a planned type or feature in user programs until its implementation and documentation are complete.

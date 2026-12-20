@@ -37,6 +37,7 @@
 ## Language design documents
 
 - [Language Specification](docs/LANGUAGE_SPEC.md)
+- [Core Language Baseline 0.2](docs/CORE_LANGUAGE_BASELINE.md) — implementation-aligned grammar, type coverage, runtime rules, and known gaps
 - [Syntax Notes](docs/SYNTAX.md)
 - [Lexical Specification](docs/LEXICAL_SPEC.md)
 - [Type System](docs/TYPE_SYSTEM.md)

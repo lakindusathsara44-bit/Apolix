@@ -333,7 +333,10 @@ pub fn verify(program: &BytecodeProgram) -> Result<(), Vec<BytecodeError>> {
         ));
     }
     if program.functions.len().saturating_add(1) > MAX_FUNCTIONS {
-        errors.push(err(program.main.span, format!("function count exceeds limit ({MAX_FUNCTIONS})")));
+        errors.push(err(
+            program.main.span,
+            format!("function count exceeds limit ({MAX_FUNCTIONS})"),
+        ));
     }
     let mut functions = HashMap::new();
     for f in &program.functions {
@@ -381,20 +384,32 @@ fn verify_function(
         errors.push(err(f.span, "duplicate block identifier"));
     }
     if f.blocks.len() > MAX_BLOCKS_PER_FUNCTION {
-        errors.push(err(f.span, format!("block count exceeds limit ({MAX_BLOCKS_PER_FUNCTION})")));
+        errors.push(err(
+            f.span,
+            format!("block count exceeds limit ({MAX_BLOCKS_PER_FUNCTION})"),
+        ));
     }
     if f.locals.len() > MAX_LOCALS_PER_FUNCTION {
-        errors.push(err(f.span, format!("local count exceeds limit ({MAX_LOCALS_PER_FUNCTION})")));
+        errors.push(err(
+            f.span,
+            format!("local count exceeds limit ({MAX_LOCALS_PER_FUNCTION})"),
+        ));
     }
     let instruction_count = f.blocks.iter().fold(0usize, |sum, block| {
         sum.saturating_add(block.instructions.len())
     });
     if instruction_count > MAX_INSTRUCTIONS_PER_FUNCTION {
-        errors.push(err(f.span, format!("instruction count exceeds limit ({MAX_INSTRUCTIONS_PER_FUNCTION})")));
+        errors.push(err(
+            f.span,
+            format!("instruction count exceeds limit ({MAX_INSTRUCTIONS_PER_FUNCTION})"),
+        ));
     }
     for (index, local) in f.locals.iter().enumerate() {
         if local.id.0 as usize != index {
-            errors.push(err(local.span, "local identifiers must be contiguous and match their slots"));
+            errors.push(err(
+                local.span,
+                "local identifiers must be contiguous and match their slots",
+            ));
         }
     }
     let locals: HashMap<_, _> = f.locals.iter().map(|l| (l.id, l)).collect();
@@ -477,7 +492,12 @@ fn verify_function(
                 } => match functions.get(function) {
                     Some(callee) => {
                         if arguments.len() > MAX_ARGUMENTS_PER_CALL {
-                            errors.push(err(span, format!("call argument count exceeds limit ({MAX_ARGUMENTS_PER_CALL})")));
+                            errors.push(err(
+                                span,
+                                format!(
+                                    "call argument count exceeds limit ({MAX_ARGUMENTS_PER_CALL})"
+                                ),
+                            ));
                         }
                         if arguments.len() != callee.parameters.len() {
                             errors.push(err(span, "call argument count does not match signature"));

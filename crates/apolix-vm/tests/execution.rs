@@ -321,3 +321,67 @@ fn return_is_rejected_outside_a_function() {
         "unexpected diagnostics: {errors:?}"
     );
 }
+
+
+#[test]
+fn real_division_by_positive_or_negative_zero_is_a_runtime_error() {
+    for source in [
+        "apolix \\"RealZero\\" { main { out(1.0 / 0.0); } }",
+        "apolix \\"RealNegativeZero\\" { main { out(1.0 / -0.0); } }",
+    ] {
+        let error = runtime_error_of(source);
+        assert_eq!(error.message, "division by zero");
+    }
+}
+
+#[test]
+fn non_finite_real_arithmetic_is_rejected() {
+    let error = runtime_error_of(
+        "apolix \\"RealOverflow\\" { main { out(1.0 / 0.0); } }",
+    );
+    assert_eq!(error.message, "division by zero");
+}
+
+#[test]
+fn text_output_preserves_unicode_and_orders_by_code_point() {
+    let source = r#"apolix "Unicode" {
+        main {
+            out("සිංහල");
+            out("😀");
+            out("é" > "z");
+        }
+    }"#;
+    assert_eq!(output_of(source), "සිංහල\n😀\ntrue\n");
+}
+
+#[test]
+fn logical_and_and_or_evaluate_both_operands() {
+    for expression in [
+        "false and (1 / 0 == 0)",
+        "true or (1 / 0 == 0)",
+    ] {
+        let source = format!("apolix \\"EagerLogic\\" {{ main {{ out({expression}); }} }}");
+        let error = runtime_error_of(&source);
+        assert_eq!(error.message, "division by zero");
+    }
+}
+
+#[test]
+fn output_writer_failures_are_reported_as_runtime_errors() {
+    struct FailingWriter;
+
+    impl std::io::Write for FailingWriter {
+        fn write(&mut self, _buffer: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::other("sink unavailable"))
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    let program = compile(".l \\"cannot write\\"").expect("program compiles");
+    let error = apolix_vm::run(&program, &mut FailingWriter)
+        .expect_err("writer failure must be returned");
+    assert!(error.message.starts_with("failed to write output: sink unavailable"));
+}

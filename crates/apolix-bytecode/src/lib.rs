@@ -766,6 +766,13 @@ fn define(
     defs: &mut HashMap<ValueId, IrType>,
     errors: &mut Vec<BytecodeError>,
 ) {
+    if id.0 >= MAX_REGISTERS_PER_FUNCTION {
+        errors.push(err(
+            span,
+            format!("register identifier exceeds limit ({MAX_REGISTERS_PER_FUNCTION})"),
+        ));
+        return;
+    }
     if &actual != declared {
         errors.push(err(span, "operation result type mismatch"));
     }
@@ -779,6 +786,13 @@ fn value_type(
     defs: &HashMap<ValueId, IrType>,
     errors: &mut Vec<BytecodeError>,
 ) -> Option<IrType> {
+    if id.0 >= MAX_REGISTERS_PER_FUNCTION {
+        errors.push(err(
+            span,
+            format!("register identifier exceeds limit ({MAX_REGISTERS_PER_FUNCTION})"),
+        ));
+        return None;
+    }
     match defs.get(&id) {
         Some(t) => Some(t.clone()),
         None => {
@@ -911,6 +925,123 @@ mod tests {
         });
         assert!(verify(&b).is_err());
     }
+
+    #[test]
+    fn rejects_register_use_not_dominated_by_its_definition() {
+        let mut program = compile(".l 1");
+        let span = program.main.span;
+        program.main.blocks = vec![
+            BytecodeBlock {
+                id: BlockId(0),
+                instructions: vec![BytecodeInstruction {
+                    operation: BytecodeOperation::Constant {
+                        destination: ValueId(0),
+                        constant: Constant::Bool(true),
+                    },
+                    span,
+                }],
+                terminator: Some(BytecodeTerminator::Branch {
+                    condition: ValueId(0),
+                    then_block: BlockId(1),
+                    else_block: BlockId(2),
+                }),
+            },
+            BytecodeBlock {
+                id: BlockId(1),
+                instructions: vec![BytecodeInstruction {
+                    operation: BytecodeOperation::Constant {
+                        destination: ValueId(1),
+                        constant: Constant::Int(7),
+                    },
+                    span,
+                }],
+                terminator: Some(BytecodeTerminator::Jump(BlockId(3))),
+            },
+            BytecodeBlock {
+                id: BlockId(2),
+                instructions: vec![BytecodeInstruction {
+                    operation: BytecodeOperation::Output { value: ValueId(1) },
+                    span,
+                }],
+                terminator: Some(BytecodeTerminator::Jump(BlockId(3))),
+            },
+            BytecodeBlock {
+                id: BlockId(3),
+                instructions: Vec::new(),
+                terminator: Some(BytecodeTerminator::Halt),
+            },
+        ];
+        program.main.entry = BlockId(0);
+        let errors = verify(&program).expect_err("one branch cannot use the other branch's register");
+        assert!(errors.iter().any(|error| error.message.contains("does not dominate")));
+    }
+
+    #[test]
+    fn accepts_register_defined_in_a_dominating_block() {
+        let mut program = compile(".l 1");
+        let span = program.main.span;
+        program.main.blocks = vec![
+            BytecodeBlock {
+                id: BlockId(0),
+                instructions: vec![
+                    BytecodeInstruction {
+                        operation: BytecodeOperation::Constant {
+                            destination: ValueId(0),
+                            constant: Constant::Bool(true),
+                        },
+                        span,
+                    },
+                    BytecodeInstruction {
+                        operation: BytecodeOperation::Constant {
+                            destination: ValueId(1),
+                            constant: Constant::Int(7),
+                        },
+                        span,
+                    },
+                ],
+                terminator: Some(BytecodeTerminator::Branch {
+                    condition: ValueId(0),
+                    then_block: BlockId(1),
+                    else_block: BlockId(2),
+                }),
+            },
+            BytecodeBlock {
+                id: BlockId(1),
+                instructions: Vec::new(),
+                terminator: Some(BytecodeTerminator::Jump(BlockId(3))),
+            },
+            BytecodeBlock {
+                id: BlockId(2),
+                instructions: Vec::new(),
+                terminator: Some(BytecodeTerminator::Jump(BlockId(3))),
+            },
+            BytecodeBlock {
+                id: BlockId(3),
+                instructions: vec![BytecodeInstruction {
+                    operation: BytecodeOperation::Output { value: ValueId(1) },
+                    span,
+                }],
+                terminator: Some(BytecodeTerminator::Halt),
+            },
+        ];
+        program.main.entry = BlockId(0);
+        assert!(verify(&program).is_ok());
+    }
+
+    #[test]
+    fn rejects_register_ids_above_the_vm_allocation_limit() {
+        let mut program = compile(".l 1");
+        let span = program.main.span;
+        program.main.blocks[0].instructions.push(BytecodeInstruction {
+            operation: BytecodeOperation::Output {
+                value: ValueId(MAX_REGISTERS_PER_FUNCTION),
+            },
+            span,
+        });
+        let errors = verify(&program).expect_err("oversized register IDs must be rejected");
+        assert!(errors.iter().any(|error| error.message.contains("register identifier exceeds limit")));
+    }
+
 }
 
 #[cfg(test)]

@@ -1,0 +1,522 @@
+diff -ruN orig/Apolix-main/README.md apolix_upload/Apolix-main/README.md
+--- orig/Apolix-main/README.md	2026-12-20 11:24:29.000000000 +0530
++++ apolix_upload/Apolix-main/README.md	2026-12-20 11:36:39.669654164 +0530
+@@ -57,9 +57,11 @@
+ - Parser 0.2: `parse_core` supports the full block syntax and compact Dot Syntax; focused tests cover both.
+ - Semantic Analyzer v0.1: legacy AST checks remain available through `analyze`.
+ - Semantic Analyzer 0.2: `analyze_core` checks the new AST, including Dot Syntax, with initial scope, mutability, inference, expression, function, and return checks.
+-- Typed IR 0.1: `lower` converts semantically checked core programs into typed virtual values, local slots, functions, and control-flow basic blocks; `validate` checks initial structural invariants.\n- Bytecode 0.1: `apolix-bytecode::lower` translates validated IR into a version-1 in-memory bytecode model; `verify` checks core structural, register, local, call, and control-flow invariants.
++- Typed IR 0.1: `lower` converts semantically checked core programs into typed virtual values, local slots, functions, and control-flow basic blocks; `validate` checks initial structural invariants.
++- Bytecode 0.1: `apolix-bytecode::lower` translates validated IR into a version-1 in-memory bytecode model; `verify` checks core structural, register, local, call, and control-flow invariants.
+ - Apolix Web: design proposal only; no Web DSL parser or HTML/CSS generator exists yet.
+-- Binary `.apxb` serialization, full SSA dominance verification, CLI integration, interpreter, bytecode VM, garbage collector, and LLVM backend remain unimplemented.
++- CLI: `apolix check <file>` parses and semantically checks a source file and reports diagnostics.
++- Binary `.apxb` serialization, full SSA dominance verification, program execution (interpreter, bytecode VM), garbage collector, and LLVM backend remain unimplemented.
+ 
+ See [ROADMAP.md](docs/ROADMAP.md). The current parser is not an executable compiler.
+ 
+diff -ruN orig/Apolix-main/crates/apolix-bytecode/src/lib.rs apolix_upload/Apolix-main/crates/apolix-bytecode/src/lib.rs
+--- orig/Apolix-main/crates/apolix-bytecode/src/lib.rs	2026-12-20 11:24:29.000000000 +0530
++++ apolix_upload/Apolix-main/crates/apolix-bytecode/src/lib.rs	2026-12-20 11:36:23.489790584 +0530
+@@ -4,8 +4,8 @@
+ //! and VM execution are separate milestones and are not provided here.
+ 
+ use apolix_ir::{
+-    BinaryOperator, BlockId, Constant, FunctionId, InstructionKind, IrFunction, IrProgram, IrType,
+-    LocalId, Terminator, UnaryOperator, ValueId, validate as validate_ir,
++    BinaryOperator, BlockId, Constant, FunctionId, Instruction, InstructionKind, IrFunction,
++    IrProgram, IrType, LocalId, Terminator, UnaryOperator, ValueId, validate as validate_ir,
+ };
+ use apolix_lexer::Span;
+ use std::collections::{HashMap, HashSet};
+@@ -132,18 +132,52 @@
+             })
+             .collect::<Vec<_>>()
+     })?;
++
++    let mut errors = Vec::new();
++    let mut functions = Vec::with_capacity(program.functions.len());
++    for function in &program.functions {
++        match lower_function(function) {
++            Ok(lowered) => functions.push(lowered),
++            Err(mut function_errors) => errors.append(&mut function_errors),
++        }
++    }
++    let main = match lower_function(&program.main) {
++        Ok(lowered) => Some(lowered),
++        Err(mut main_errors) => {
++            errors.append(&mut main_errors);
++            None
++        }
++    };
++    let (Some(main), true) = (main, errors.is_empty()) else {
++        return Err(errors);
++    };
++
+     let result = BytecodeProgram {
+         version: BYTECODE_VERSION,
+         name: program.name.clone(),
+-        functions: program.functions.iter().map(lower_function).collect(),
+-        main: lower_function(&program.main),
++        functions,
++        main,
+     };
+     verify(&result)?;
+     Ok(result)
+ }
+ 
+-fn lower_function(f: &IrFunction) -> BytecodeFunction {
+-    BytecodeFunction {
++fn lower_function(f: &IrFunction) -> Result<BytecodeFunction, Vec<BytecodeError>> {
++    let mut errors = Vec::new();
++    let blocks: Vec<BytecodeBlock> = f
++        .blocks
++        .iter()
++        .map(|b| BytecodeBlock {
++            id: b.id,
++            instructions: lower_instructions(&b.instructions, &mut errors),
++            terminator: b.terminator.as_ref().map(lower_terminator),
++        })
++        .collect();
++    if !errors.is_empty() {
++        return Err(errors);
++    }
++
++    Ok(BytecodeFunction {
+         id: f.id,
+         name: f.name.clone(),
+         parameters: f
+@@ -169,35 +203,47 @@
+                 span: l.span,
+             })
+             .collect(),
+-        blocks: f
+-            .blocks
+-            .iter()
+-            .map(|b| BytecodeBlock {
+-                id: b.id,
+-                instructions: b
+-                    .instructions
+-                    .iter()
+-                    .map(|i| BytecodeInstruction {
+-                        operation: lower_operation(&i.kind, i.result),
+-                        span: i.span,
+-                    })
+-                    .collect(),
+-                terminator: b.terminator.as_ref().map(lower_terminator),
+-            })
+-            .collect(),
++        blocks,
+         entry: f.entry,
+         span: f.span,
++    })
++}
++
++fn lower_instructions(
++    instructions: &[Instruction],
++    errors: &mut Vec<BytecodeError>,
++) -> Vec<BytecodeInstruction> {
++    let mut lowered = Vec::with_capacity(instructions.len());
++    for instruction in instructions {
++        match lower_operation(&instruction.kind, instruction.result) {
++            Ok(operation) => lowered.push(BytecodeInstruction {
++                operation,
++                span: instruction.span,
++            }),
++            Err(message) => errors.push(BytecodeError {
++                message,
++                span: instruction.span,
++            }),
++        }
+     }
++    lowered
+ }
+ 
+-fn lower_operation(kind: &InstructionKind, result: Option<ValueId>) -> BytecodeOperation {
+-    match kind {
++fn require_result(result: Option<ValueId>, what: &str) -> Result<ValueId, String> {
++    result.ok_or_else(|| format!("internal error: {what} instruction has no result register"))
++}
++
++fn lower_operation(
++    kind: &InstructionKind,
++    result: Option<ValueId>,
++) -> Result<BytecodeOperation, String> {
++    Ok(match kind {
+         InstructionKind::Constant(c) => BytecodeOperation::Constant {
+-            destination: result.expect("constant result"),
++            destination: require_result(result, "constant")?,
+             constant: c.clone(),
+         },
+         InstructionKind::LoadLocal(local) => BytecodeOperation::LoadLocal {
+-            destination: result.expect("load result"),
++            destination: require_result(result, "load")?,
+             local: *local,
+         },
+         InstructionKind::StoreLocal { local, value } => BytecodeOperation::StoreLocal {
+@@ -205,7 +251,7 @@
+             value: *value,
+         },
+         InstructionKind::Unary { operator, operand } => BytecodeOperation::Unary {
+-            destination: result.expect("unary result"),
++            destination: require_result(result, "unary")?,
+             operator: *operator,
+             operand: *operand,
+         },
+@@ -214,7 +260,7 @@
+             left,
+             right,
+         } => BytecodeOperation::Binary {
+-            destination: result.expect("binary result"),
++            destination: require_result(result, "binary")?,
+             operator: *operator,
+             left: *left,
+             right: *right,
+@@ -228,8 +274,9 @@
+             arguments: arguments.clone(),
+         },
+         InstructionKind::Output(value) => BytecodeOperation::Output { value: *value },
+-    }
++    })
+ }
++
+ fn lower_terminator(t: &Terminator) -> BytecodeTerminator {
+     match t {
+         Terminator::Jump(b) => BytecodeTerminator::Jump(*b),
+@@ -598,3 +645,15 @@
+         assert!(verify(&b).is_err());
+     }
+ }
++
++#[cfg(test)]
++mod internal_error_tests {
++    use super::require_result;
++    use apolix_ir::ValueId;
++
++    #[test]
++    fn missing_result_register_is_an_error_not_a_panic() {
++        assert!(require_result(None, "load").unwrap_err().contains("load"));
++        assert_eq!(require_result(Some(ValueId(3)), "load"), Ok(ValueId(3)));
++    }
++}
+diff -ruN orig/Apolix-main/crates/apolix-cli/Cargo.toml apolix_upload/Apolix-main/crates/apolix-cli/Cargo.toml
+--- orig/Apolix-main/crates/apolix-cli/Cargo.toml	2026-12-20 11:24:29.000000000 +0530
++++ apolix_upload/Apolix-main/crates/apolix-cli/Cargo.toml	2026-12-20 11:36:17.688148124 +0530
+@@ -8,5 +8,9 @@
+ name = "apolix"
+ path = "src/main.rs"
+ 
++[dependencies]
++apolix-parser = { path = "../apolix-parser" }
++apolix-semantics = { path = "../apolix-semantics" }
++
+ [lints]
+ workspace = true
+diff -ruN orig/Apolix-main/crates/apolix-cli/src/main.rs apolix_upload/Apolix-main/crates/apolix-cli/src/main.rs
+--- orig/Apolix-main/crates/apolix-cli/src/main.rs	2026-12-20 11:24:29.000000000 +0530
++++ apolix_upload/Apolix-main/crates/apolix-cli/src/main.rs	2026-12-20 11:36:17.689512209 +0530
+@@ -1,7 +1,137 @@
+ //! Apolix command-line entry point.
+-//! This is a scaffold; command execution is not implemented yet.
++//!
++//! `apolix check <file>` parses and semantically checks a source file and
++//! reports diagnostics. Program execution is not implemented yet.
+ 
+-fn main() {
+-    println!("Apolix 0.1.0 — compiler scaffold");
+-    println!("The compiler is not implemented yet. See docs/ROADMAP.md.");
++use apolix_parser::CoreParserError;
++use std::process::ExitCode;
++
++const USAGE: &str = "usage: apolix check <file.apxl>";
++
++fn main() -> ExitCode {
++    let args: Vec<String> = std::env::args().skip(1).collect();
++    let args: Vec<&str> = args.iter().map(String::as_str).collect();
++    match args.as_slice() {
++        ["check", path] => check_file(path),
++        ["--version" | "-V"] => {
++            println!("apolix {}", env!("CARGO_PKG_VERSION"));
++            ExitCode::SUCCESS
++        }
++        ["--help" | "-h" | "help"] => {
++            println!("{USAGE}");
++            ExitCode::SUCCESS
++        }
++        _ => {
++            eprintln!("{USAGE}");
++            ExitCode::from(2)
++        }
++    }
++}
++
++fn check_file(path: &str) -> ExitCode {
++    let source = match std::fs::read_to_string(path) {
++        Ok(source) => source,
++        Err(error) => {
++            eprintln!("error: cannot read '{path}': {error}");
++            return ExitCode::from(2);
++        }
++    };
++
++    let diagnostics = check_source(&source);
++    if diagnostics.is_empty() {
++        println!("{path}: ok");
++        return ExitCode::SUCCESS;
++    }
++    for diagnostic in &diagnostics {
++        eprintln!("{path}:{diagnostic}");
++    }
++    eprintln!("{} error(s) found", diagnostics.len());
++    ExitCode::FAILURE
++}
++
++/// Returns one `line:column: error: message` entry per problem found.
++/// An empty list means the source parsed and passed semantic analysis.
++fn check_source(source: &str) -> Vec<String> {
++    let program = match apolix_parser::parse_core(source) {
++        Ok(program) => program,
++        Err(CoreParserError::Lexical(errors)) => {
++            return errors
++                .iter()
++                .map(|e| format_diagnostic(e.span.line, e.span.column, &e.message))
++                .collect();
++        }
++        Err(CoreParserError::Syntax(errors)) => {
++            return errors
++                .iter()
++                .map(|e| format_diagnostic(e.span.line, e.span.column, &e.message))
++                .collect();
++        }
++    };
++
++    match apolix_semantics::analyze_core(&program) {
++        Ok(_) => Vec::new(),
++        Err(errors) => errors
++            .iter()
++            .map(|e| format_diagnostic(e.span.line, e.span.column, &e.message))
++            .collect(),
++    }
++}
++
++fn format_diagnostic(line: usize, column: usize, message: &str) -> String {
++    format!("{line}:{column}: error: {message}")
++}
++
++#[cfg(test)]
++mod tests {
++    use super::check_source;
++
++    const FULL_PROGRAM: &str = r#"apolix "FirstProgram" {
++    fn add(left: Int, right: Int) -> Int {
++        return left + right;
++    }
++
++    main {
++        let name: Text := "Apolix";
++        var total: Int := add(12, 8);
++
++        total <- total + 1;
++        out("Hello, " + name);
++
++        when total >= 20 {
++            out("Passed");
++        } else {
++            out("Try again");
++        }
++    }
++}"#;
++
++    #[test]
++    fn dot_syntax_program_passes() {
++        assert!(check_source(".l \"Hello world\"").is_empty());
++    }
++
++    #[test]
++    fn full_syntax_program_passes() {
++        assert!(check_source(FULL_PROGRAM).is_empty());
++    }
++
++    #[test]
++    fn undefined_name_is_reported_with_position() {
++        let diagnostics = check_source(".l missing");
++        assert_eq!(diagnostics.len(), 1);
++        assert!(diagnostics[0].starts_with("1:"), "{diagnostics:?}");
++        assert!(diagnostics[0].contains(": error: "), "{diagnostics:?}");
++    }
++
++    #[test]
++    fn syntax_error_is_reported() {
++        let diagnostics = check_source(r#"apolix "P" { main { out(1 +); } }"#);
++        assert!(!diagnostics.is_empty());
++    }
++
++    #[test]
++    fn lexical_error_is_reported() {
++        let diagnostics = check_source(r#"apolix "P" { main { out(1 @ 2); } }"#);
++        assert!(!diagnostics.is_empty());
++    }
+ }
+diff -ruN orig/Apolix-main/crates/apolix-ir/src/lib.rs apolix_upload/Apolix-main/crates/apolix-ir/src/lib.rs
+--- orig/Apolix-main/crates/apolix-ir/src/lib.rs	2026-12-20 11:24:29.000000000 +0530
++++ apolix_upload/Apolix-main/crates/apolix-ir/src/lib.rs	2026-12-20 11:35:59.708914044 +0530
+@@ -211,7 +211,7 @@
+             });
+         }
+         for block in &function.blocks {
+-            if block.terminator.is_none() {
++            let Some(terminator) = block.terminator.as_ref() else {
+                 errors.push(IrError {
+                     message: format!(
+                         "block {} in '{}' has no terminator",
+@@ -220,8 +220,8 @@
+                     span: function.span,
+                 });
+                 continue;
+-            }
+-            let targets: Vec<BlockId> = match block.terminator.as_ref().expect("checked") {
++            };
++            let targets: Vec<BlockId> = match terminator {
+                 Terminator::Jump(target) => vec![*target],
+                 Terminator::Branch {
+                     then_block,
+@@ -460,7 +460,7 @@
+ 
+     fn constant(&mut self, constant: Constant, ty: IrType, span: Span) -> ValueId {
+         self.emit(InstructionKind::Constant(constant), Some(ty), span)
+-            .expect("constant emitted into an open block")
++            .unwrap_or_else(|| self.missing_value(span, "constant"))
+     }
+ 
+     fn add_local(
+@@ -480,10 +480,9 @@
+             parameter,
+             span,
+         });
+-        self.scopes
+-            .last_mut()
+-            .expect("scope exists")
+-            .insert(name.to_owned(), Binding { local: id, ty });
++        if let Some(scope) = self.scopes.last_mut() {
++            scope.insert(name.to_owned(), Binding { local: id, ty });
++        }
+         id
+     }
+ 
+@@ -693,7 +692,7 @@
+         self.switch_to(condition_block);
+         let current = self
+             .emit(InstructionKind::LoadLocal(counter), Some(IrType::Int), span)
+-            .expect("load result");
++            .unwrap_or_else(|| self.missing_value(span, "load"));
+         let zero = self.constant(Constant::Int(0), IrType::Int, span);
+         let test = self
+             .emit(
+@@ -705,7 +704,7 @@
+                 Some(IrType::Bool),
+                 span,
+             )
+-            .expect("comparison result");
++            .unwrap_or_else(|| self.missing_value(span, "comparison"));
+         self.terminate(Terminator::Branch {
+             condition: test,
+             then_block: body_block,
+@@ -723,7 +722,7 @@
+         self.switch_to(step_block);
+         let current = self
+             .emit(InstructionKind::LoadLocal(counter), Some(IrType::Int), span)
+-            .expect("load result");
++            .unwrap_or_else(|| self.missing_value(span, "load"));
+         let one = self.constant(Constant::Int(1), IrType::Int, span);
+         let next = self
+             .emit(
+@@ -735,7 +734,7 @@
+                 Some(IrType::Int),
+                 span,
+             )
+-            .expect("decrement result");
++            .unwrap_or_else(|| self.missing_value(span, "decrement"));
+         self.emit(
+             InstructionKind::StoreLocal {
+                 local: counter,
+@@ -905,6 +904,16 @@
+             span,
+         });
+     }
++
++    /// Records an internal lowering error instead of panicking. The placeholder
++    /// value is never used because `lower` returns the recorded errors.
++    fn missing_value(&mut self, span: Span, what: &str) -> ValueId {
++        self.error(
++            span,
++            format!("internal compiler error: {what} was not emitted into an open block"),
++        );
++        ValueId(0)
++    }
+ }
+ 
+ fn map_binary(operator: &AstBinary) -> BinaryOperator {
+diff -ruN orig/Apolix-main/crates/apolix-lexer/src/lib.rs apolix_upload/Apolix-main/crates/apolix-lexer/src/lib.rs
+--- orig/Apolix-main/crates/apolix-lexer/src/lib.rs	2026-12-20 11:24:29.000000000 +0530
++++ apolix_upload/Apolix-main/crates/apolix-lexer/src/lib.rs	2026-12-20 11:35:59.706465561 +0530
+@@ -578,8 +578,9 @@
+ 
+     fn unexpected_character(&mut self) {
+         let start = self.mark();
+-        let ch = self.bump().expect("peek returned a character");
+-        self.error(format!("unexpected character {ch:?}"), start);
++        if let Some(ch) = self.bump() {
++            self.error(format!("unexpected character {ch:?}"), start);
++        }
+     }
+ }
+ 
+diff -ruN orig/Apolix-main/crates/apolix-semantics/src/core.rs apolix_upload/Apolix-main/crates/apolix-semantics/src/core.rs
+--- orig/Apolix-main/crates/apolix-semantics/src/core.rs	2026-12-20 11:24:29.000000000 +0530
++++ apolix_upload/Apolix-main/crates/apolix-semantics/src/core.rs	2026-12-20 11:35:59.707736329 +0530
+@@ -115,15 +115,11 @@
+         let already_declared = self
+             .scopes
+             .last()
+-            .expect("a scope always exists")
+-            .contains_key(name);
++            .is_some_and(|scope| scope.contains_key(name));
+         if already_declared {
+             self.error(span, format!("'{name}' is already declared in this scope"));
+-        } else {
+-            self.scopes
+-                .last_mut()
+-                .expect("a scope always exists")
+-                .insert(name.to_owned(), Variable { ty, mutable });
++        } else if let Some(scope) = self.scopes.last_mut() {
++            scope.insert(name.to_owned(), Variable { ty, mutable });
+         }
+     }
+ 
+diff -ruN orig/Apolix-main/crates/apolix-semantics/src/lib.rs apolix_upload/Apolix-main/crates/apolix-semantics/src/lib.rs
+--- orig/Apolix-main/crates/apolix-semantics/src/lib.rs	2026-12-20 11:24:29.000000000 +0530
++++ apolix_upload/Apolix-main/crates/apolix-semantics/src/lib.rs	2026-12-20 11:35:59.707559688 +0530
+@@ -123,18 +123,14 @@
+         }
+     }
+     fn declare(&mut self, name: &str, ty: T, span: Span, mutable: bool) {
+-        if self
++        let already_declared = self
+             .scopes
+             .last()
+-            .expect("global scope always exists")
+-            .contains_key(name)
+-        {
++            .is_some_and(|scope| scope.contains_key(name));
++        if already_declared {
+             self.error(span, format!("'{name}' is already declared in this scope"));
+-        } else {
+-            self.scopes
+-                .last_mut()
+-                .expect("global scope always exists")
+-                .insert(name.to_owned(), Variable { ty, mutable });
++        } else if let Some(scope) = self.scopes.last_mut() {
++            scope.insert(name.to_owned(), Variable { ty, mutable });
+         }
+     }
+     fn lookup(&self, name: &str) -> Option<&Variable> {

@@ -38,8 +38,8 @@ This is a plan, not a list of completed features.
 ## 0.2 — Execution
 - [x] Initial typed IR lowering for core expressions, functions, branches, and loops.
 - [x] Initial IR structural validator for entry blocks, terminators, and control-flow targets.
-- [ ] Bytecode instruction set and file format.
-- [ ] IR value-definition/type verifier and full backend conformance checks.
+- [x] Initial typed in-memory bytecode instruction set and IR lowering.\n- [x] Initial bytecode structural verifier for registers, locals, calls, and control flow.\n- [ ] Binary .apxb container, serializer, and deserializer.
+- [ ] Full IR/bytecode SSA dominance, reachability, and backend conformance verification.
 - [ ] Rust bytecode VM.
 - [ ] Interpreter mode.
 - [ ] Execution conformance tests.

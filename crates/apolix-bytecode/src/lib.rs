@@ -545,7 +545,9 @@ mod tests {
     }
     #[test]
     fn lowers_variables_and_arithmetic() {
-        let b = compile(\n            r#"apolix "P" { main { var score: Int := 2; score <- score + 3; out(score); } }"#,\n        );
+        let b = compile(
+            r#"apolix "P" { main { var score: Int := 2; score <- score + 3; out(score); } }"#,
+        );
         assert_eq!(b.main.locals.len(), 1);
         assert!(b.main.blocks[0].instructions.iter().any(|i| matches!(
             i.operation,

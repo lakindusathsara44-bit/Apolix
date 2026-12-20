@@ -115,15 +115,11 @@ impl CoreAnalyzer {
         let already_declared = self
             .scopes
             .last()
-            .expect("a scope always exists")
-            .contains_key(name);
+            .is_some_and(|scope| scope.contains_key(name));
         if already_declared {
             self.error(span, format!("'{name}' is already declared in this scope"));
-        } else {
-            self.scopes
-                .last_mut()
-                .expect("a scope always exists")
-                .insert(name.to_owned(), Variable { ty, mutable });
+        } else if let Some(scope) = self.scopes.last_mut() {
+            scope.insert(name.to_owned(), Variable { ty, mutable });
         }
     }
 

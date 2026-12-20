@@ -58,9 +58,11 @@
 - Parser 0.2: `parse_core` supports the full block syntax and compact Dot Syntax; focused tests cover both.
 - Semantic Analyzer v0.1: legacy AST checks remain available through `analyze`.
 - Semantic Analyzer 0.2: `analyze_core` checks the new AST, including Dot Syntax, with initial scope, mutability, inference, expression, function, and return checks.
-- Typed IR 0.1: `lower` converts semantically checked core programs into typed virtual values, local slots, functions, and control-flow basic blocks; `validate` checks initial structural invariants.\n- Bytecode 0.1: `apolix-bytecode::lower` translates validated IR into a version-1 in-memory bytecode model; `verify` checks core structural, register, local, call, and control-flow invariants.
+- Typed IR 0.1: `lower` converts semantically checked core programs into typed virtual values, local slots, functions, and control-flow basic blocks; `validate` checks initial structural invariants.
+- Bytecode 0.1: `apolix-bytecode::lower` translates validated IR into a version-1 in-memory bytecode model; `verify` checks core structural, register, local, call, and control-flow invariants.
 - Apolix Web: design proposal only; no Web DSL parser or HTML/CSS generator exists yet.
-- Full SSA dominance verification, CLI integration, interpreter, bytecode VM, garbage collector, and LLVM backend remain unimplemented.
+- CLI: `apolix check <file.apxl>` parses and semantically checks a source file and reports diagnostics.
+- Full SSA dominance verification, program execution (interpreter and bytecode VM), garbage collector, and LLVM backend remain unimplemented.
 
 See [ROADMAP.md](docs/ROADMAP.md). The current parser is not an executable compiler.
 

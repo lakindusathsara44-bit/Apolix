@@ -211,7 +211,7 @@ pub fn validate(program: &IrProgram) -> Result<(), Vec<IrError>> {
             });
         }
         for block in &function.blocks {
-            if block.terminator.is_none() {
+            let Some(terminator) = block.terminator.as_ref() else {
                 errors.push(IrError {
                     message: format!(
                         "block {} in '{}' has no terminator",
@@ -220,8 +220,8 @@ pub fn validate(program: &IrProgram) -> Result<(), Vec<IrError>> {
                     span: function.span,
                 });
                 continue;
-            }
-            let targets: Vec<BlockId> = match block.terminator.as_ref().expect("checked") {
+            };
+            let targets: Vec<BlockId> = match terminator {
                 Terminator::Jump(target) => vec![*target],
                 Terminator::Branch {
                     then_block,
@@ -460,7 +460,7 @@ impl<'a> FunctionBuilder<'a> {
 
     fn constant(&mut self, constant: Constant, ty: IrType, span: Span) -> ValueId {
         self.emit(InstructionKind::Constant(constant), Some(ty), span)
-            .expect("constant emitted into an open block")
+            .unwrap_or_else(|| self.missing_value(span, "constant"))
     }
 
     fn add_local(
@@ -480,10 +480,9 @@ impl<'a> FunctionBuilder<'a> {
             parameter,
             span,
         });
-        self.scopes
-            .last_mut()
-            .expect("scope exists")
-            .insert(name.to_owned(), Binding { local: id, ty });
+        if let Some(scope) = self.scopes.last_mut() {
+            scope.insert(name.to_owned(), Binding { local: id, ty });
+        }
         id
     }
 
@@ -693,7 +692,7 @@ impl<'a> FunctionBuilder<'a> {
         self.switch_to(condition_block);
         let current = self
             .emit(InstructionKind::LoadLocal(counter), Some(IrType::Int), span)
-            .expect("load result");
+            .unwrap_or_else(|| self.missing_value(span, "load"));
         let zero = self.constant(Constant::Int(0), IrType::Int, span);
         let test = self
             .emit(
@@ -705,7 +704,7 @@ impl<'a> FunctionBuilder<'a> {
                 Some(IrType::Bool),
                 span,
             )
-            .expect("comparison result");
+            .unwrap_or_else(|| self.missing_value(span, "comparison"));
         self.terminate(Terminator::Branch {
             condition: test,
             then_block: body_block,
@@ -723,7 +722,7 @@ impl<'a> FunctionBuilder<'a> {
         self.switch_to(step_block);
         let current = self
             .emit(InstructionKind::LoadLocal(counter), Some(IrType::Int), span)
-            .expect("load result");
+            .unwrap_or_else(|| self.missing_value(span, "load"));
         let one = self.constant(Constant::Int(1), IrType::Int, span);
         let next = self
             .emit(
@@ -735,7 +734,7 @@ impl<'a> FunctionBuilder<'a> {
                 Some(IrType::Int),
                 span,
             )
-            .expect("decrement result");
+            .unwrap_or_else(|| self.missing_value(span, "decrement"));
         self.emit(
             InstructionKind::StoreLocal {
                 local: counter,
@@ -904,6 +903,16 @@ impl<'a> FunctionBuilder<'a> {
             message: message.into(),
             span,
         });
+    }
+
+    /// Records an internal lowering error instead of panicking. The placeholder
+    /// value is never used because `lower` returns the recorded errors.
+    fn missing_value(&mut self, span: Span, what: &str) -> ValueId {
+        self.error(
+            span,
+            format!("internal compiler error: {what} was not emitted into an open block"),
+        );
+        ValueId(0)
     }
 }
 

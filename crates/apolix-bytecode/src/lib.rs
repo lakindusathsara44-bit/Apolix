@@ -1,11 +1,11 @@
 //! Typed Apolix bytecode model, IR lowering, and structural verification.
 //!
-//! This is the first in-memory bytecode milestone. Binary .apxb serialization
-//! and VM execution are separate milestones and are not provided here.
+//! The bytecode model includes bounded APXB 0.1 binary serialization.
+//! VM execution remains a separate milestone.
 
 use apolix_ir::{
-    BinaryOperator, BlockId, Constant, FunctionId, InstructionKind, IrFunction, IrProgram, IrType,
-    LocalId, Terminator, UnaryOperator, ValueId, validate as validate_ir,
+    BinaryOperator, BlockId, Constant, FunctionId, Instruction, InstructionKind, IrFunction,
+    IrProgram, IrType, LocalId, Terminator, UnaryOperator, ValueId, validate as validate_ir,
 };
 use apolix_lexer::Span;
 use std::collections::{HashMap, HashSet};
@@ -132,72 +132,117 @@ pub fn lower(program: &IrProgram) -> Result<BytecodeProgram, Vec<BytecodeError>>
             })
             .collect::<Vec<_>>()
     })?;
+    let mut errors = Vec::new();
+    let mut functions = Vec::with_capacity(program.functions.len());
+    for function in &program.functions {
+        match lower_function(function) {
+            Ok(lowered) => functions.push(lowered),
+            Err(mut function_errors) => errors.append(&mut function_errors),
+        }
+    }
+    let main = match lower_function(&program.main) {
+        Ok(lowered) => Some(lowered),
+        Err(mut main_errors) => {
+            errors.append(&mut main_errors);
+            None
+        }
+    };
+    let (Some(main), true) = (main, errors.is_empty()) else {
+        return Err(errors);
+    };
+
     let result = BytecodeProgram {
         version: BYTECODE_VERSION,
         name: program.name.clone(),
-        functions: program.functions.iter().map(lower_function).collect(),
-        main: lower_function(&program.main),
+        functions,
+        main,
     };
     verify(&result)?;
     Ok(result)
 }
 
-fn lower_function(f: &IrFunction) -> BytecodeFunction {
-    BytecodeFunction {
+fn lower_function(f: &IrFunction) -> Result<BytecodeFunction, Vec<BytecodeError>> {
+    let mut errors = Vec::new();
+    let blocks = f
+        .blocks
+        .iter()
+        .map(|block| BytecodeBlock {
+            id: block.id,
+            instructions: lower_instructions(&block.instructions, &mut errors),
+            terminator: block.terminator.as_ref().map(lower_terminator),
+        })
+        .collect();
+    if !errors.is_empty() {
+        return Err(errors);
+    }
+
+    Ok(BytecodeFunction {
         id: f.id,
         name: f.name.clone(),
         parameters: f
             .parameters
             .iter()
-            .map(|p| BytecodeParameter {
-                name: p.name.clone(),
-                local: p.local,
-                ty: p.ty.clone(),
-                span: p.span,
+            .map(|parameter| BytecodeParameter {
+                name: parameter.name.clone(),
+                local: parameter.local,
+                ty: parameter.ty.clone(),
+                span: parameter.span,
             })
             .collect(),
         return_type: f.return_type.clone(),
         locals: f
             .locals
             .iter()
-            .map(|l| BytecodeLocal {
-                id: l.id,
-                name: l.name.clone(),
-                ty: l.ty.clone(),
-                mutable: l.mutable,
-                parameter: l.parameter,
-                span: l.span,
+            .map(|local| BytecodeLocal {
+                id: local.id,
+                name: local.name.clone(),
+                ty: local.ty.clone(),
+                mutable: local.mutable,
+                parameter: local.parameter,
+                span: local.span,
             })
             .collect(),
-        blocks: f
-            .blocks
-            .iter()
-            .map(|b| BytecodeBlock {
-                id: b.id,
-                instructions: b
-                    .instructions
-                    .iter()
-                    .map(|i| BytecodeInstruction {
-                        operation: lower_operation(&i.kind, i.result),
-                        span: i.span,
-                    })
-                    .collect(),
-                terminator: b.terminator.as_ref().map(lower_terminator),
-            })
-            .collect(),
+        blocks,
         entry: f.entry,
         span: f.span,
-    }
+    })
 }
 
-fn lower_operation(kind: &InstructionKind, result: Option<ValueId>) -> BytecodeOperation {
-    match kind {
+fn lower_instructions(
+    instructions: &[Instruction],
+    errors: &mut Vec<BytecodeError>,
+) -> Vec<BytecodeInstruction> {
+    let mut lowered = Vec::with_capacity(instructions.len());
+    for instruction in instructions {
+        match lower_operation(&instruction.kind, instruction.result) {
+            Ok(operation) => lowered.push(BytecodeInstruction {
+                operation,
+                span: instruction.span,
+            }),
+            Err(message) => errors.push(BytecodeError {
+                message,
+                span: instruction.span,
+            }),
+        }
+    }
+    lowered
+}
+
+fn require_result(result: Option<ValueId>, what: &str) -> Result<ValueId, String> {
+    result.ok_or_else(|| format!("internal error: {what} instruction has no result register"))
+}
+
+fn lower_operation(
+    kind: &InstructionKind,
+    result: Option<ValueId>,
+) -> Result<BytecodeOperation, String> {
+    Ok(match kind {
         InstructionKind::Constant(c) => BytecodeOperation::Constant {
-            destination: result.expect("constant result"),
+            destination: require_result(result, "constant")?,
             constant: c.clone(),
         },
         InstructionKind::LoadLocal(local) => BytecodeOperation::LoadLocal {
-            destination: result.expect("load result"),
+            destination: require_result(result, "load")?,
             local: *local,
         },
         InstructionKind::StoreLocal { local, value } => BytecodeOperation::StoreLocal {
@@ -205,31 +250,25 @@ fn lower_operation(kind: &InstructionKind, result: Option<ValueId>) -> BytecodeO
             value: *value,
         },
         InstructionKind::Unary { operator, operand } => BytecodeOperation::Unary {
-            destination: result.expect("unary result"),
+            destination: require_result(result, "unary")?,
             operator: *operator,
             operand: *operand,
         },
-        InstructionKind::Binary {
-            operator,
-            left,
-            right,
-        } => BytecodeOperation::Binary {
-            destination: result.expect("binary result"),
+        InstructionKind::Binary { operator, left, right } => BytecodeOperation::Binary {
+            destination: require_result(result, "binary")?,
             operator: *operator,
             left: *left,
             right: *right,
         },
-        InstructionKind::Call {
-            function,
-            arguments,
-        } => BytecodeOperation::Call {
+        InstructionKind::Call { function, arguments } => BytecodeOperation::Call {
             destination: result,
             function: *function,
             arguments: arguments.clone(),
         },
         InstructionKind::Output(value) => BytecodeOperation::Output { value: *value },
-    }
+    })
 }
+
 fn lower_terminator(t: &Terminator) -> BytecodeTerminator {
     match t {
         Terminator::Jump(b) => BytecodeTerminator::Jump(*b),
@@ -596,6 +635,18 @@ mod tests {
             span: b.main.span,
         });
         assert!(verify(&b).is_err());
+    }
+}
+
+#[cfg(test)]
+mod internal_error_tests {
+    use super::require_result;
+    use apolix_ir::ValueId;
+
+    #[test]
+    fn missing_result_register_is_an_error_not_a_panic() {
+        assert!(require_result(None, "load").unwrap_err().contains("load"));
+        assert_eq!(require_result(Some(ValueId(3)), "load"), Ok(ValueId(3)));
     }
 }
 

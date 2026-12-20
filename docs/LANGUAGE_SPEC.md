@@ -22,7 +22,7 @@ Apolix is an independent, general-purpose programming language. Its design prior
 The current compiler pipeline uses two source styles that share one core AST and semantic analyzer:
 
 - **Full Syntax:** explicit `apolix` program wrapper, functions, and `main` block.
-- **Dot Syntax:** compact script commands `.l`, `.v`, `.c`, `.e`, `.w`, and `.r`.
+- **Dot Syntax:** compact script commands such as `.l`, `.v`, `.c`, `.e`, `.w`, and `.r`, plus the shared core statement forms documented in the baseline.
 
 The exact supported grammar, lexical rules, type coverage, static semantics, runtime behavior, and known limitations are recorded in [Core Language Baseline 0.2](CORE_LANGUAGE_BASELINE.md). That document is the implementation-aligned reference for the current 0.x compiler. It must be updated alongside code changes.
 

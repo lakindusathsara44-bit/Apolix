@@ -39,11 +39,13 @@ This is a plan, not a list of completed features.
 - [x] Initial typed IR lowering for core expressions, functions, branches, and loops.
 - [x] Initial IR structural validator for entry blocks, terminators, and control-flow targets.
 - [x] Initial typed in-memory bytecode instruction set and IR lowering.
-- [x] Initial bytecode structural verifier for registers, locals, calls, and control flow.\n- [x] APXB 0.1 binary container, bounded encoder/decoder, checksum validation, and file helpers.
+- [x] Initial bytecode structural verifier for registers, locals, calls, and control flow.
+- [x] APXB 0.1 binary container, bounded encoder/decoder, checksum validation, and file helpers.
 - [ ] Full IR/bytecode SSA dominance, reachability, and backend conformance verification.
-- [ ] Rust bytecode VM.
-- [ ] Interpreter mode.
-- [ ] Execution conformance tests.
+- [x] Rust bytecode VM 0.1: verified in-memory execution, control flow, functions/recursion, checked arithmetic, output, and runtime diagnostics.
+- [x] Source-to-bytecode execution through `apolix run <file.apxl>`.
+- [x] End-to-end execution conformance tests for Dot Syntax, Full Syntax, loops, branches, recursion, arithmetic, and runtime errors.
+- [ ] Separate direct AST interpreter mode (optional; bytecode VM is the initial execution engine).
 
 ## 0.3 — Type system
 - [ ] Type inference.
@@ -52,7 +54,7 @@ This is a plan, not a list of completed features.
 - [ ] Type-system tests.
 
 ## 0.4 — Runtime and memory
-- [ ] Runtime value representation.
+- [x] Initial runtime value representation for `Int`, `Real`, `Text`, and `Bool` in the bytecode VM.
 - [ ] Managed heap and tracing GC.
 - [ ] Deterministic resource cleanup.
 - [ ] Memory and lifecycle tests.

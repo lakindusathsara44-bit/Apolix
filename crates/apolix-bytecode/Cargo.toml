@@ -6,6 +6,11 @@ license.workspace = true
 
 [dependencies]
 apolix-ir = { path = "../apolix-ir" }
+apolix-lexer = { path = "../apolix-lexer" }
+
+[dev-dependencies]
+apolix-parser = { path = "../apolix-parser" }
+apolix-semantics = { path = "../apolix-semantics" }
 
 [lints]
 workspace = true

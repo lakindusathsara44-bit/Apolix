@@ -321,3 +321,72 @@ fn return_is_rejected_outside_a_function() {
         "unexpected diagnostics: {errors:?}"
     );
 }
+
+
+#[test]
+fn real_division_by_positive_or_negative_zero_is_a_runtime_error() {
+    for source in [
+        r#"apolix "RealZero" { main { out(1.0 / 0.0); } }"#,
+        r#"apolix "RealNegativeZero" { main { out(1.0 / -0.0); } }"#,
+    ] {
+        let error = runtime_error_of(source);
+        assert_eq!(error.message, "division by zero");
+    }
+}
+
+#[test]
+fn non_finite_real_arithmetic_is_rejected() {
+    // 308 nines form a finite Real; multiplying it by two overflows f64.
+    let large_finite_real = "9".repeat(308);
+    let source = format!(
+        r#"apolix "RealOverflow" {{ main {{ out({large_finite_real}.0 * 2.0); }} }}"#
+    );
+    let error = runtime_error_of(&source);
+    assert_eq!(error.message, "Real value is not finite (out of range)");
+}
+
+#[test]
+fn text_output_preserves_unicode_and_orders_by_code_point() {
+    let source = r#"apolix "Unicode" {
+        main {
+            out("සිංහල");
+            out("😀");
+            out("é" > "z");
+        }
+    }"#;
+    assert_eq!(output_of(source), "සිංහල\n😀\ntrue\n");
+}
+
+#[test]
+fn logical_and_and_or_evaluate_both_operands() {
+    for expression in ["false and (1 / 0 == 0)", "true or (1 / 0 == 0)"] {
+        let source = format!(
+            r#"apolix "EagerLogic" {{ main {{ out({expression}); }} }}"#
+        );
+        let error = runtime_error_of(&source);
+        assert_eq!(error.message, "division by zero");
+    }
+}
+
+#[test]
+fn output_writer_failures_are_reported_as_runtime_errors() {
+    struct FailingWriter;
+
+    impl std::io::Write for FailingWriter {
+        fn write(&mut self, _buffer: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::new(
+                std::io::ErrorKind::Other,
+                "sink unavailable",
+            ))
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    let program = compile(r#".l "cannot write""#).expect("program compiles");
+    let error = apolix_vm::run(&program, &mut FailingWriter)
+        .expect_err("writer failure must be returned");
+    assert!(error.message.starts_with("failed to write output: sink unavailable"));
+}

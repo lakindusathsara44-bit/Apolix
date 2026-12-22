@@ -444,11 +444,16 @@ impl CoreAnalyzer {
     }
 
     fn validate_type(&mut self, ty: &T, span: Span) {
-        if let T::Named(name) = ty {
-            self.error(
+        match ty {
+            T::Byte => self.error(
+                span,
+                "type 'Byte' is reserved but not supported in the 0.2 core language",
+            ),
+            T::Named(name) => self.error(
                 span,
                 format!("unknown type '{name}'; user-defined types are not available yet"),
-            );
+            ),
+            _ => {}
         }
     }
 
@@ -463,7 +468,7 @@ impl CoreAnalyzer {
 }
 
 fn numeric(ty: &T) -> bool {
-    matches!(ty, T::Int | T::Real | T::Byte)
+    matches!(ty, T::Int | T::Real)
 }
 
 fn promote_numeric(left: &T, right: &T) -> T {
@@ -499,6 +504,32 @@ mod tests {
     fn analyze_source(source: &str) -> Result<CoreSemanticModel, Vec<SemanticError>> {
         let program = parse_core(source).expect("source should parse");
         analyze_core(&program)
+    }
+
+    #[test]
+    fn rejects_byte_as_an_unsupported_source_type() {
+        let cases = [
+            r#"apolix "ByteLocal" { main { let value: Byte := 1; } }"#,
+            r#"apolix "ByteParameter" { fn read(value: Byte) -> Unit { return; } main {} }"#,
+            r#"apolix "ByteReturn" { fn read() -> Byte { return 1; } main {} }"#,
+        ];
+
+        for source in cases {
+            let errors = analyze_source(source).expect_err("Byte is not a supported source type");
+            assert!(
+                errors.iter().any(|error| {
+                    error.message == "type 'Byte' is reserved but not supported in the 0.2 core language"
+                }),
+                "unexpected diagnostics for {source}: {errors:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn byte_is_not_treated_as_a_supported_numeric_type() {
+        assert!(!numeric(&T::Byte));
+        assert!(numeric(&T::Int));
+        assert!(numeric(&T::Real));
     }
 
     #[test]

@@ -33,7 +33,7 @@ The labels below are development milestones, not promises of a release date. Fea
 **Goal:** Make every implemented language feature precise and predictable before expanding syntax.
 
 - [ ] Reconcile the language specification, syntax notes, type-system document, runtime semantics, bytecode specification, README, and actual implementation status.
-- [ ] Define the formal lexical grammar and parser grammar for Full Syntax and Dot Syntax.
+- [x] Define the formal lexical grammar and parser grammar for Full Syntax and Dot Syntax ([Formal Grammar 0.2](FORMAL_GRAMMAR.md)).
 - [ ] Decide which syntax forms are permanent, deprecated, or experimental.
 - [ ] Specify primitive types: integer, decimal, boolean, text, byte, and unit.
 - [ ] Specify integer width, overflow, division, remainder, and numeric conversions.

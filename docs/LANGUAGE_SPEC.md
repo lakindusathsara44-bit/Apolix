@@ -24,7 +24,7 @@ The current compiler pipeline uses two source styles that share one core AST and
 - **Full Syntax:** explicit `apolix` program wrapper, functions, and `main` block.
 - **Dot Syntax:** compact script commands such as `.l`, `.v`, `.c`, `.e`, `.w`, and `.r`, plus the shared core statement forms documented in the baseline.
 
-The exact supported grammar, lexical rules, type coverage, static semantics, runtime behavior, and known limitations are recorded in [Core Language Baseline 0.2](CORE_LANGUAGE_BASELINE.md). That document is the implementation-aligned reference for the current 0.x compiler. It must be updated alongside code changes.
+The [Syntax Status and Compatibility Policy](SYNTAX_STATUS.md) identifies supported provisional syntax, compatibility-only APIs, and proposed extensions. The exact supported grammar, lexical rules, type coverage, static semantics, runtime behavior, and known limitations are recorded in [Formal Grammar 0.2](FORMAL_GRAMMAR.md) and [Core Language Baseline 0.2](CORE_LANGUAGE_BASELINE.md). That document is the implementation-aligned reference for the current 0.x compiler. It must be updated alongside code changes.
 
 ## Compiler pipeline
 
@@ -47,6 +47,8 @@ ALS 0.2 describes the currently supported core subset; it is not a stable langua
 
 ## Related specifications
 
+- [Syntax Status and Compatibility Policy](SYNTAX_STATUS.md)
+- [Formal Grammar 0.2](FORMAL_GRAMMAR.md)
 - [Core Language Baseline 0.2](CORE_LANGUAGE_BASELINE.md)
 - [Lexical Specification](LEXICAL_SPEC.md)
 - [Core Syntax 0.2](CORE_SYNTAX.md)

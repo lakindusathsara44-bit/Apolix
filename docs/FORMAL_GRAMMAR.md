@@ -38,6 +38,7 @@ Identifiers are ASCII-only and case-sensitive. A keyword is recognized before an
 integer         = digits ;
 real            = digits, ".", digits ;
 string          = '"', { string_char | escape }, '"' ;
+string_char     = any Unicode scalar except quote, backslash, and line feed ;
 escape          = '\\', ('"' | '\\' | "n" | "r" | "t" | "0") ;
 ```
 

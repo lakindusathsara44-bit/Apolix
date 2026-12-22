@@ -1,6 +1,6 @@
 # Apolix Core Syntax 0.2
 
-**Status:** implemented subset; implementation-aligned grammar is recorded in [Core Language Baseline 0.2](CORE_LANGUAGE_BASELINE.md). This is not a frozen 1.0 specification.
+**Status:** supported provisional subset; Full Syntax and Dot Syntax are both candidates for 1.0, not permanently frozen. See [Syntax Status and Compatibility Policy](SYNTAX_STATUS.md). The exact grammar is in [Formal Grammar 0.2](FORMAL_GRAMMAR.md), with semantic/runtime rules in [Core Language Baseline 0.2](CORE_LANGUAGE_BASELINE.md).
 
 ## Two source styles, one language
 

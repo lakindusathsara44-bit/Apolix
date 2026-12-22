@@ -130,7 +130,8 @@ The grammar permits a bare or valued `return` syntactically. Whether it is valid
 A Dot Syntax file is selected only when its first non-separator token is a dot. It is an implicit main program and cannot contain a Full Syntax wrapper or function declarations.
 
 ```ebnf
-dot_program     = separators, { statement, separators }, EOF ;
+dot_program     = separators, { dot_program_statement, separators }, EOF ;
+dot_program_statement = statement | dot_statement ;
 
 dot_statement   = dot_output | dot_variable | dot_conditional
                 | dot_while | dot_repeat ;

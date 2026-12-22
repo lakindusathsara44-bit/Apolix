@@ -4,6 +4,8 @@
 **Applies to:** `parse_core`, `analyze_core`, the typed IR, APXB 0.2, and the bytecode VM.
 **Normative intent:** where this document says "supported", it describes behavior that must be covered by conformance tests. Unimplemented syntax and types are not part of the supported language.
 
+The standalone [Formal Grammar 0.2](FORMAL_GRAMMAR.md) document contains the lexical productions and complete parser grammar. This baseline remains authoritative for semantic and runtime behavior.
+
 ## 1. Source files and program forms
 
 Apolix source is UTF-8 and uses the `.apxl` extension.

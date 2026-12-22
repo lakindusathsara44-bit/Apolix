@@ -1,7 +1,7 @@
 # Apolix Language Identity and Core Syntax Proposal
 
 **Document:** ALS-DESIGN-002  
-**Status:** Proposed core syntax; not yet accepted by the compiler and not a frozen standard.  
+**Status:** historical design proposal. Its original target syntax has since been implemented in part and superseded by [Formal Grammar 0.2](FORMAL_GRAMMAR.md), [Core Language Baseline 0.2](CORE_LANGUAGE_BASELINE.md), and the [Syntax Status and Compatibility Policy](SYNTAX_STATUS.md). Where this document conflicts with those current references, the current references take precedence.  
 **Purpose:** Define a real, formally parseable programming-language design—not natural-language pseudocode.
 
 ## 1. Design decision
@@ -32,7 +32,7 @@ apolix "FirstProgram" {
 }
 ~~~
 
-This is a design target. The current v0.1 parser does not accept this form yet.
+This example illustrates the Full Syntax form that is now supported by the current 0.2 core compiler.
 
 ## 3. Core syntax
 
@@ -192,7 +192,7 @@ This proposal changes the current v0.1 surface syntax. Do not silently reinterpr
 7. migrate examples and documentation;
 8. only then mark the new syntax as implemented.
 
-The old project/begin/finish/define/display syntax remains the current parser's provisional syntax until this migration is implemented. This document does not claim that the proposed syntax currently runs.
+The old project/begin/finish/define/display syntax belongs to the separate legacy v0.1 parser API. It is compatibility-only and deprecated for new code; it is not the current CLI source syntax.
 
 ## 9. Originality standard
 

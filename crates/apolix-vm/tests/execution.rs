@@ -322,7 +322,6 @@ fn return_is_rejected_outside_a_function() {
     );
 }
 
-
 #[test]
 fn real_division_by_positive_or_negative_zero_is_a_runtime_error() {
     for source in [
@@ -374,10 +373,7 @@ fn output_writer_failures_are_reported_as_runtime_errors() {
 
     impl std::io::Write for FailingWriter {
         fn write(&mut self, _buffer: &[u8]) -> std::io::Result<usize> {
-            Err(std::io::Error::new(
-                std::io::ErrorKind::Other,
-                "sink unavailable",
-            ))
+            Err(std::io::Error::other("sink unavailable"))
         }
 
         fn flush(&mut self) -> std::io::Result<()> {

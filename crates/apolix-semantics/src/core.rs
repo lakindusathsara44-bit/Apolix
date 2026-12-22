@@ -518,7 +518,8 @@ mod tests {
             let errors = analyze_source(source).expect_err("Byte is not a supported source type");
             assert!(
                 errors.iter().any(|error| {
-                    error.message == "type 'Byte' is reserved but not supported in the 0.2 core language"
+                    error.message
+                        == "type 'Byte' is reserved but not supported in the 0.2 core language"
                 }),
                 "unexpected diagnostics for {source}: {errors:?}"
             );

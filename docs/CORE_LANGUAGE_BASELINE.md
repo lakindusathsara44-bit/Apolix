@@ -136,7 +136,7 @@ The implemented core primitive type names are `Text`, `Int`, `Real`, `Bool`, `By
 | `Text` | Supported; UTF-8 string values. |
 | `Bool` | Supported; `true` and `false`. |
 | `Unit` | Used for functions that do not return a value. |
-| `Byte` | Reserved in type syntax/IR, but not a complete source-level value type; do not rely on it. |
+| `Byte` | Reserved in parser/IR representations but rejected by the 0.2 core semantic analyzer; it is not a supported source-level type. |
 | Named types | Parser can represent names, but user-defined types are not implemented. |
 
 Static rules in the current core analyzer:
@@ -145,7 +145,7 @@ Static rules in the current core analyzer:
 - Function parameters are immutable.
 - Duplicate declarations in one scope are errors; nested blocks may shadow outer bindings.
 - Initializer, assignment, and argument types must match, except for the documented numeric promotion below.
-- `Int`, `Real`, and `Byte` are treated as numeric by semantic analysis and parts of lowering/verification. Because `Byte` has no complete source literal/runtime contract, do not rely on it in user programs.
+- Only `Int` and `Real` are supported numeric source types. `Byte` is rejected by core semantic analysis even though reserved parser/IR representations exist.
 - Mixed `Int`/`Real` arithmetic produces `Real`; otherwise numeric arithmetic produces `Int`.
 - `+` supports numeric addition or `Text` concatenation.
 - Logical operators require `Bool`; conditions require `Bool`; repeat counts require `Int`.
@@ -175,7 +175,7 @@ Static rules in the current core analyzer:
 
 ## 9. Known gaps blocking a 1.0 language freeze
 
-- Complete source-level `Byte` semantics and literals/conversions.
+- Decide whether to remove the reserved `Byte` parser/IR representation or implement a complete source-level value, literal, conversion, and runtime contract.
 - Optional values and nullability (or a deliberate decision to exclude them).
 - A finalized numeric conversion and overflow specification across all backends.
 - Stable Unicode indexing/iteration policy before adding text indexing.

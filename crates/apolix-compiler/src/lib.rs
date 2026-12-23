@@ -5,6 +5,7 @@
 //! analysis, and [`compile`] produces verified bytecode ready for `apolix-vm`.
 
 use apolix_bytecode::BytecodeProgram;
+use apolix_ir::IrProgram;
 use apolix_parser::{CoreParserError, parse_core};
 use apolix_semantics::{SemanticError, analyze_core};
 use std::fmt;
@@ -31,11 +32,11 @@ pub fn check(source: &str) -> Result<(), Vec<Diagnostic>> {
         .map_err(semantic_diagnostics)
 }
 
-/// Parse, check, lower to IR and bytecode, and verify the result.
-pub fn compile(source: &str) -> Result<BytecodeProgram, Vec<Diagnostic>> {
+/// Parse, check and lower to typed IR. Shared by bytecode and native backends.
+pub fn lower_ir(source: &str) -> Result<IrProgram, Vec<Diagnostic>> {
     let program = parse_core(source).map_err(parse_diagnostics)?;
     let semantic = analyze_core(&program).map_err(semantic_diagnostics)?;
-    let ir = apolix_ir::lower(&program, &semantic).map_err(|errors| {
+    apolix_ir::lower(&program, &semantic).map_err(|errors| {
         errors
             .into_iter()
             .map(|e| Diagnostic {
@@ -44,7 +45,12 @@ pub fn compile(source: &str) -> Result<BytecodeProgram, Vec<Diagnostic>> {
                 message: e.message,
             })
             .collect::<Vec<_>>()
-    })?;
+    })
+}
+
+/// Parse, check, lower to IR and bytecode, and verify the result.
+pub fn compile(source: &str) -> Result<BytecodeProgram, Vec<Diagnostic>> {
+    let ir = lower_ir(source)?;
     apolix_bytecode::lower(&ir).map_err(|errors| {
         errors
             .into_iter()

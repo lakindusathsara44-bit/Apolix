@@ -43,6 +43,11 @@ fn run_vm(source: &str) -> Result<String, String> {
     Ok(String::from_utf8(output).expect("utf-8 output"))
 }
 
+/// The C runtime writes `\r\n` on Windows (text mode); the VM always writes `\n`.
+fn normalize_newlines(text: &str) -> String {
+    text.replace("\r\n", "\n")
+}
+
 fn scratch_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("apolix-llvm-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("create scratch directory");
@@ -57,7 +62,11 @@ fn assert_matches_vm(name: &str, source: &str) {
     let expected = run_vm(source).expect("VM run succeeds");
     let (stdout, stderr, code) = run_native(name, source);
     assert_eq!(code, Some(0), "native run failed: {stderr}");
-    assert_eq!(stdout, expected, "native output differs from VM");
+    assert_eq!(
+        normalize_newlines(&stdout),
+        expected,
+        "native output differs from VM"
+    );
 }
 
 #[test]

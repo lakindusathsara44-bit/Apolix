@@ -2,12 +2,14 @@
 //!
 //! - `apolix check <file>` parses and semantically checks a source file.
 //! - `apolix run <file>` compiles a source file and executes it.
+//! - `apolix emit-llvm <file>` prints the LLVM IR for a source file.
+//! - `apolix build <file> -o <output>` builds a native executable with `clang`.
 
 use apolix_compiler::Diagnostic;
 use std::io::Write;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: apolix check <file.apxl>\n       apolix run <file.apxl>";
+const USAGE: &str = "usage: apolix check <file.apxl>\n       apolix run <file.apxl>\n       apolix emit-llvm <file.apxl>\n       apolix build <file.apxl> -o <output>";
 
 /// Wraps a writer and treats a closed pipe (BrokenPipe) as a normal end of output.
 struct PipeTolerantWriter<W: std::io::Write> {
@@ -49,6 +51,8 @@ fn main() -> ExitCode {
     match args.as_slice() {
         ["check", path] => check_file(path),
         ["run", path] => run_file(path),
+        ["emit-llvm", path] => emit_llvm_file(path),
+        ["build", path, "-o", output] => build_file(path, output),
         ["--version" | "-V"] => {
             println!("apolix {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
@@ -119,6 +123,71 @@ fn run_file(path: &str) -> ExitCode {
         }
         (Ok(()), Err(error)) => {
             eprintln!("{path}: failed to write output: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Checks and lowers a source file to LLVM IR text, reporting any diagnostics.
+fn generate_llvm(path: &str, source: &str) -> Result<String, ExitCode> {
+    let ir = match apolix_compiler::lower_ir(source) {
+        Ok(ir) => ir,
+        Err(diagnostics) => return Err(report_diagnostics(path, source, &diagnostics)),
+    };
+    apolix_llvm::emit(&ir).map_err(|errors| {
+        for error in &errors {
+            eprintln!("{path}:{error}");
+        }
+        eprintln!("{} error(s) found", errors.len());
+        ExitCode::FAILURE
+    })
+}
+
+fn emit_llvm_file(path: &str) -> ExitCode {
+    let source = match read_source(path) {
+        Ok(source) => source,
+        Err(code) => return code,
+    };
+    match generate_llvm(path, &source) {
+        Ok(text) => {
+            print!("{text}");
+            ExitCode::SUCCESS
+        }
+        Err(code) => code,
+    }
+}
+
+fn build_file(path: &str, output: &str) -> ExitCode {
+    let source = match read_source(path) {
+        Ok(source) => source,
+        Err(code) => return code,
+    };
+    let text = match generate_llvm(path, &source) {
+        Ok(text) => text,
+        Err(code) => return code,
+    };
+    let ir_path = format!("{output}.ll");
+    if let Err(error) = std::fs::write(&ir_path, text) {
+        eprintln!("error: cannot write '{ir_path}': {error}");
+        return ExitCode::from(2);
+    }
+    match std::process::Command::new("clang")
+        .arg("-Wno-override-module")
+        .arg(&ir_path)
+        .arg("-o")
+        .arg(output)
+        .status()
+    {
+        Ok(status) if status.success() => {
+            println!("{output}: built (LLVM IR kept at {ir_path})");
+            ExitCode::SUCCESS
+        }
+        Ok(_) => {
+            eprintln!("error: clang failed to build '{ir_path}'");
+            ExitCode::FAILURE
+        }
+        Err(error) => {
+            eprintln!("error: cannot run clang (install LLVM/clang to build executables): {error}");
             ExitCode::FAILURE
         }
     }

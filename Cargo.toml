@@ -8,6 +8,7 @@ members = [
   "crates/apolix-semantics",
   "crates/apolix-ir",
   "crates/apolix-bytecode",
+  "crates/apolix-llvm",
   "crates/apolix-memory",
   "crates/apolix-vm",
   "crates/apolix-runtime",

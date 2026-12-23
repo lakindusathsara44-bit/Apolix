@@ -24,6 +24,7 @@ name = "apolix-cli"
 version = "0.1.0"
 dependencies = [
  "apolix-compiler",
+ "apolix-llvm",
  "apolix-vm",
 ]
 
@@ -51,6 +52,16 @@ dependencies = [
 [[package]]
 name = "apolix-lexer"
 version = "0.1.0"
+
+[[package]]
+name = "apolix-llvm"
+version = "0.1.0"
+dependencies = [
+ "apolix-compiler",
+ "apolix-ir",
+ "apolix-lexer",
+ "apolix-vm",
+]
 
 [[package]]
 name = "apolix-memory"

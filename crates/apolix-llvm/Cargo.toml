@@ -1,0 +1,16 @@
+[package]
+name = "apolix-llvm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+apolix-ir = { path = "../apolix-ir" }
+apolix-lexer = { path = "../apolix-lexer" }
+
+[dev-dependencies]
+apolix-compiler = { path = "../apolix-compiler" }
+apolix-vm = { path = "../apolix-vm" }
+
+[lints]
+workspace = true

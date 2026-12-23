@@ -85,13 +85,12 @@ parameter_list  = parameter, { ",", parameter } ;
 parameter       = identifier, ":", type_name ;
 
 type_name       = "Text" | "text" | "Int" | "Real" | "Bool"
-                | "Byte" | "byte" | "Unit" | "unit"
-                | identifier ;
+                | "Unit" | "unit" | identifier ;
 ```
 
 A Full Syntax program has one quoted name, zero or more top-level function declarations, and exactly one `main` block. Functions and `main` may appear in either order among top-level items. A second `main` or a missing `main` is a parse error. Only functions may appear beside `main` at the top level.
 
-The parser accepts identifier-shaped type names, but the current semantic analyzer rejects user-defined types. `Byte` is not a complete source-level runtime type. See the type-coverage table in the baseline document before using a type.
+The parser accepts identifier-shaped type names, but the current semantic analyzer rejects user-defined types. `Byte` is accepted only through the generic identifier-shaped type production; the semantic analyzer rejects it as unsupported. It is not a supported source-level type. See the type-coverage table in the baseline document.
 
 ### 4.2 Blocks and statements
 
@@ -177,7 +176,7 @@ The parser can construct call suffixes on a general primary expression, but sema
 Parsing is only the first validation layer. The following boundaries are important:
 
 - `null` is tokenized but is not an expression in this grammar.
-- `Byte` is recognized in type syntax/IR but is not a complete source-level runtime value type.
+- `Byte` is not a dedicated production in the core type grammar. It is parsed as an identifier-shaped type name and then rejected by semantic analysis; it is not a supported source-level type.
 - Named type identifiers are syntactically accepted but rejected by semantic analysis until user-defined types exist.
 - Arrays, maps, sets, tuples, records, classes, generics, modules, imports, exceptions, async operations, and Web UI constructs are not part of the implemented core grammar.
 - The built-in `to_text(value)` is semantic/runtime functionality, not a grammar keyword; it is called using ordinary call syntax.

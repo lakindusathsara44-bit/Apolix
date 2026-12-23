@@ -58,7 +58,7 @@ when_stmt     = "when", expression, block, [ "else", block ] ;
 loop_stmt     = "loop", expression, "times", block ;
 while_stmt    = "while", expression, block ;
 
-type          = "Text" | "Int" | "Real" | "Bool" | "Byte" | "Unit" ;
+type          = "Text" | "Int" | "Real" | "Bool" | "Unit" | identifier ;
 
 expression    = logical_or ;
 logical_or    = logical_and, { "or", logical_and } ;
@@ -81,7 +81,7 @@ Additional parser constraints:
 - Exactly one `main` block is required.
 - Function declarations are top-level only. Functions are registered before body analysis, so calls to later declarations are allowed.
 - Calls must target a simple named function identifier; closures, first-class functions, member calls, and chained calls are not supported. The parser can construct broader call shapes, but semantic analysis rejects non-identifier callees.
-- The parser accepts identifier-shaped type names, but semantic analysis rejects named types because user-defined types do not exist yet. The grammar above therefore lists only the supported primitive type spellings.
+- The parser accepts identifier-shaped type names, but semantic analysis rejects named types because user-defined types do not exist yet. `Byte` follows this identifier-shaped path and is explicitly rejected as unsupported by core semantic analysis.
 - `return` is syntactically accepted in any block, but semantic analysis permits it only inside a function. A `Unit` function may use bare `return`; a non-`Unit` function must return a compatible value.
 - The built-in `to_text(value)` converts one `Int`, `Real`, `Bool`, or `Text` value to `Text`; it cannot be redefined.
 - Assignment targets must be simple variable identifiers.
@@ -127,7 +127,7 @@ Binary operators at the same level are left-associative. Parentheses override pr
 
 ## 6. Supported types and static semantics
 
-The implemented core primitive type names are `Text`, `Int`, `Real`, `Bool`, `Byte`, and `Unit`, but their implementation coverage is not identical:
+The core grammar has dedicated spellings for `Text`, `Int`, `Real`, `Bool`, and `Unit`; it also parses identifier-shaped type names so semantic analysis can issue precise unsupported/unknown-type diagnostics:
 
 | Type | Current status |
 |---|---|

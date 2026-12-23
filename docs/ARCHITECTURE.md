@@ -34,6 +34,10 @@
 - `apolix-compiler`: orchestration and backend interfaces.
 - `apolix-cli`: command-line interface.
 
+## Native backend conformance gate
+
+The bytecode VM remains the reference execution backend until a native backend passes the shared requirements in [Native Backend Conformance Contract](NATIVE_BACKEND_CONFORMANCE.md). Native code generation must preserve the VM's observable output, numeric and Text semantics, source-located runtime failures, and the per-run execution-step and call-depth limits. The contract is a prerequisite for implementation; it is not evidence that LLVM support is already available.
+
 ## Invariants
 - Language semantics are independent of Rust implementation details.
 - Interpreter and compiler share frontend, type rules, IR, and conformance tests.

@@ -30,7 +30,7 @@ Additional requirements:
 - Integer division and remainder by zero must report `division by zero`.
 - The `i64::MIN / -1` and `i64::MIN % -1` cases must follow the VM's checked-overflow behavior.
 - Mixed `Int`/`Real` operations must use the same conversion and result behavior as the VM.
-- Text comparison must follow Rust string ordering (lexicographic UTF-8 byte order, which preserves Unicode scalar-value order for valid UTF-8).
+- Text comparison must follow Rust string ordering (lexicographic UTF-8 byte order, which preserves Unicode scalar-value order for valid UTF-8). Text output must preserve the entire UTF-8 sequence, including embedded zero bytes; C `strlen`, `strcmp`, and `puts` cannot be used as the semantic implementation.
 - Boolean and numeric comparisons must match the VM, including floating-point NaN rules if those values can arise from a supported operation. The backend must not introduce fast-math assumptions that change comparison behavior.
 - `ToText` and `Output` must match the VM's formatting. In particular, `Real` formatting must match the VM's shortest-round-trip display with a decimal point for integral-looking values; a fixed-precision approximation is not conformant.
 

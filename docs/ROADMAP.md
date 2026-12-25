@@ -125,7 +125,7 @@ The labels below are development milestones, not promises of a release date. Fea
 
 **Goal:** Offer native executables without changing language semantics.
 
-- [ ] Define the shared backend conformance contract against the VM.
+- [x] Define the shared backend conformance contract against the VM ([Native Backend Conformance Contract](NATIVE_BACKEND_CONFORMANCE.md)).
 - [ ] Evaluate and integrate LLVM behind the existing typed IR.
 - [ ] Generate native executables for the first supported target.
 - [ ] Specify target triples, ABI, linking, and runtime distribution.

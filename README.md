@@ -45,12 +45,14 @@
 - [Type System](docs/TYPE_SYSTEM.md)
 - [Compiler Architecture](docs/ARCHITECTURE.md)
 - [Memory Model](docs/MEMORY_MODEL.md)
+- [Runtime Semantics](docs/RUNTIME_SEMANTICS.md) — current VM behavior, limits, values, output, and runtime errors
 - [Learning and Language Design Principles](docs/LEARNING_PRINCIPLES.md)
 - [Language Identity and Core Syntax Proposal](docs/LANGUAGE_IDENTITY.md)
 - [Core Syntax 0.2](docs/CORE_SYNTAX.md)
 - [Core AST and Parser](docs/CORE_AST.md)
 - [Typed IR 0.1](docs/IR_SPEC.md)
 - [Bytecode and APXB 0.2 Format](docs/BYTECODE_SPEC.md)
+- [Native Backend Conformance Contract](docs/NATIVE_BACKEND_CONFORMANCE.md) — required VM-equivalence gate for future native backends
 - [Development Roadmap](docs/ROADMAP.md)
 - [Apolix Web Design Proposal](docs/WEB_DESIGN.md)
 
@@ -64,9 +66,9 @@
 - Typed IR 0.1: `lower` converts semantically checked core programs into typed virtual values, local slots, functions, and control-flow basic blocks; `validate` checks initial structural invariants.
 - Bytecode 0.2: `apolix-bytecode::lower` translates validated IR into versioned bytecode; `verify` checks structure, types, register/local bounds, CFG reachability, and SSA dominance. APXB 0.2 supports `ToText` and can still decode compatible APXB 0.1 files.
 - Apolix Web: design proposal only; no Web DSL parser or HTML/CSS generator exists yet.
-- Bytecode VM 0.2: executes verified APXB instructions with function calls (including call statements), recursion, checked arithmetic, `to_text`, runtime diagnostics, and a bounded dispatch budget.
+- Bytecode VM 0.2: executes verified APXB instructions with function calls (including call statements), recursion, checked arithmetic, `to_text`, runtime diagnostics, and a bounded dispatch budget. Resource limits and malformed-bytecode handling are covered by integration tests.
 - CLI: `apolix check <file.apxl>` checks source files; `apolix run <file.apxl>` compiles and executes them.
-- Full SSA dominance verification, garbage collector, and LLVM backend remain unimplemented.
+- Full IR-level dominance verification, garbage collector, and LLVM/native code generation remain unimplemented. Bytecode-level SSA dominance verification is implemented for reachable blocks. Future native backend work is gated by the [Native Backend Conformance Contract](docs/NATIVE_BACKEND_CONFORMANCE.md).
 
 See [ROADMAP.md](docs/ROADMAP.md). The language and runtime are early-stage; syntax and runtime semantics may evolve before a stable release.
 

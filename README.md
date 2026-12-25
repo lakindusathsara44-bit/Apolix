@@ -51,7 +51,6 @@
 - [Core AST and Parser](docs/CORE_AST.md)
 - [Typed IR 0.1](docs/IR_SPEC.md)
 - [Bytecode and APXB 0.2 Format](docs/BYTECODE_SPEC.md)
-- [Native Backend Conformance Contract](docs/NATIVE_BACKEND_CONFORMANCE.md) — required VM-equivalence gate for future native backends
 - [Development Roadmap](docs/ROADMAP.md)
 - [Apolix Web Design Proposal](docs/WEB_DESIGN.md)
 
@@ -67,7 +66,7 @@
 - Apolix Web: design proposal only; no Web DSL parser or HTML/CSS generator exists yet.
 - Bytecode VM 0.2: executes verified APXB instructions with function calls (including call statements), recursion, checked arithmetic, `to_text`, runtime diagnostics, and a bounded dispatch budget.
 - CLI: `apolix check <file.apxl>` checks source files; `apolix run <file.apxl>` compiles and executes them.
-- Full SSA dominance verification and garbage collector remain unimplemented. LLVM/native code generation is not yet implemented; future backend work is gated by the [Native Backend Conformance Contract](docs/NATIVE_BACKEND_CONFORMANCE.md).
+- Full IR-level dominance verification, garbage collector, and LLVM backend remain unimplemented (bytecode-level SSA dominance for reachable blocks is implemented).
 
 See [ROADMAP.md](docs/ROADMAP.md). The language and runtime are early-stage; syntax and runtime semantics may evolve before a stable release.
 

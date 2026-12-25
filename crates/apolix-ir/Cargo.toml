@@ -3,6 +3,7 @@ name = "apolix-ir"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [dependencies]
 apolix-ast = { path = "../apolix-ast" }

@@ -319,8 +319,8 @@ fn constant_type(c: &Constant) -> IrType {
     }
 }
 
-/// Verify format version, CFG structure, SSA dominance, signatures, and VM resource ceilings.
-/// Full SSA dominance and runtime safety checks are reserved for the VM verifier.
+/// Verify format version, CFG structure, bytecode SSA dominance, signatures, and VM resource ceilings.
+/// IR-level dominance verification and VM runtime safety checks are future work; see docs/BYTECODE_SPEC.md.
 pub fn verify(program: &BytecodeProgram) -> Result<(), Vec<BytecodeError>> {
     let mut errors = Vec::new();
     if !(MIN_BYTECODE_VERSION..=BYTECODE_VERSION).contains(&program.version) {

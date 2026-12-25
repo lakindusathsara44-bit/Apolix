@@ -28,6 +28,26 @@ pub const MAX_CALL_DEPTH: usize = 10_000;
 /// Maximum VM dispatch steps per program run, preventing unbounded loops.
 pub const MAX_EXECUTION_STEPS: u64 = 10_000_000;
 
+/// Resource limits applied to one program run.
+///
+/// [`Limits::default`] uses [`MAX_CALL_DEPTH`] and [`MAX_EXECUTION_STEPS`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limits {
+    /// Maximum number of simultaneously active function frames, including `main`.
+    pub max_call_depth: usize,
+    /// Maximum number of VM dispatch steps before the run is stopped.
+    pub max_execution_steps: u64,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            max_call_depth: MAX_CALL_DEPTH,
+            max_execution_steps: MAX_EXECUTION_STEPS,
+        }
+    }
+}
+
 /// A runtime value produced while executing a program.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
@@ -66,10 +86,21 @@ fn error_at(span: Span, message: impl Into<String>) -> RuntimeError {
     }
 }
 
-/// Execute `program`, writing `out` output to `output`.
+/// Execute `program` with the default [`Limits`], writing `out` output to `output`.
 ///
 /// Returns `Ok(())` when `main` finishes or halts.
 pub fn run(program: &BytecodeProgram, output: &mut dyn Write) -> Result<(), RuntimeError> {
+    run_with_limits(program, output, &Limits::default())
+}
+
+/// Execute `program` under the given resource `limits`.
+///
+/// Exceeding a limit is reported as a [`RuntimeError`], never a panic.
+pub fn run_with_limits(
+    program: &BytecodeProgram,
+    output: &mut dyn Write,
+    limits: &Limits,
+) -> Result<(), RuntimeError> {
     verify(program).map_err(|mut errors| {
         let error = errors.remove(0);
         error_at(error.span, format!("invalid bytecode: {}", error.message))
@@ -90,10 +121,13 @@ pub fn run(program: &BytecodeProgram, output: &mut dyn Write) -> Result<(), Runt
             .get(frame.instruction)
             .map_or(function.span, |instruction| instruction.span);
         steps = steps.saturating_add(1);
-        if steps > MAX_EXECUTION_STEPS {
+        if steps > limits.max_execution_steps {
             return Err(error_at(
                 current_span,
-                format!("execution step limit exceeded ({MAX_EXECUTION_STEPS})"),
+                format!(
+                    "execution step limit exceeded ({})",
+                    limits.max_execution_steps
+                ),
             ));
         }
 
@@ -105,10 +139,13 @@ pub fn run(program: &BytecodeProgram, output: &mut dyn Write) -> Result<(), Runt
                 if call.arguments.len() != callee.parameters.len() {
                     return Err(error_at(call.span, "wrong number of arguments in call"));
                 }
-                if frames.len() >= MAX_CALL_DEPTH {
+                if frames.len() >= limits.max_call_depth {
                     return Err(error_at(
                         call.span,
-                        format!("call stack overflow: more than {MAX_CALL_DEPTH} nested calls"),
+                        format!(
+                            "call stack overflow: more than {} nested calls",
+                            limits.max_call_depth
+                        ),
                     ));
                 }
                 let mut callee_frame = Frame::new(callee, call.destination)?;

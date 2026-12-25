@@ -7,8 +7,9 @@
 - `apolix run <file>` compiles the program (parse, semantic analysis, IR, bytecode, verification) and then executes `main`.
 - Function calls use an explicit frame stack, so deep recursion cannot overflow the host stack.
 - A program ends when `main` returns or halts.
-- Nested calls are limited to 10,000 frames. Exceeding the limit is a runtime error.
-- Each run is limited to 10,000,000 VM dispatch steps to stop accidental infinite loops.
+- Nested calls are limited to 10,000 frames by default. Exceeding the limit is a runtime error.
+- Each run is limited to 10,000,000 VM dispatch steps by default to stop accidental infinite loops.
+- Both limits are the defaults of `apolix_vm::Limits`. Embedders can choose other values with `apolix_vm::run_with_limits`; the `apolix` CLI uses the defaults.
 
 ## Values and arithmetic
 

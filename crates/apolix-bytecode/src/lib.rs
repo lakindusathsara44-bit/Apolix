@@ -706,12 +706,9 @@ fn verify_ssa_dominance(f: &BytecodeFunction, errors: &mut Vec<BytecodeError>) {
             };
             let mut new_idom = first;
             for predecessor in incoming {
-                if let Some(intersection) = intersect_dominators(
-                    new_idom,
-                    predecessor,
-                    &immediate_dominators,
-                    &order,
-                ) {
+                if let Some(intersection) =
+                    intersect_dominators(new_idom, predecessor, &immediate_dominators, &order)
+                {
                     new_idom = intersection;
                 }
             }
@@ -1126,8 +1123,8 @@ mod tests {
 #[cfg(test)]
 mod internal_error_tests {
     use super::{
-        require_result, verify, BytecodeBlock, BytecodeFunction, BytecodeProgram,
-        BytecodeTerminator, BYTECODE_VERSION,
+        BYTECODE_VERSION, BytecodeBlock, BytecodeFunction, BytecodeProgram, BytecodeTerminator,
+        require_result, verify,
     };
     use apolix_ir::{BlockId, FunctionId, IrType, ValueId};
     use apolix_lexer::Span;

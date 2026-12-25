@@ -629,9 +629,7 @@ fn verify_ssa_dominance(f: &BytecodeFunction, errors: &mut Vec<BytecodeError>) {
                 then_block,
                 else_block,
                 ..
-            }) => {
-                vec![*then_block, *else_block]
-            }
+            }) => vec![*then_block, *else_block],
             Some(
                 BytecodeTerminator::Return(_)
                 | BytecodeTerminator::Halt
@@ -646,71 +644,79 @@ fn verify_ssa_dominance(f: &BytecodeFunction, errors: &mut Vec<BytecodeError>) {
         }
     }
 
-    // Discover the blocks that can execute from the function entry.
+    // Discover reachable blocks and build reverse postorder without recursion.
+    // This keeps verification safe even for adversarially deep control-flow graphs.
     let mut reachable = HashSet::new();
-    let mut pending = vec![f.entry];
-    while let Some(id) = pending.pop() {
+    let mut postorder = Vec::new();
+    let mut pending = vec![(f.entry, false)];
+    while let Some((id, expanded)) = pending.pop() {
+        if expanded {
+            postorder.push(id);
+            continue;
+        }
         if !reachable.insert(id) {
             continue;
         }
+        pending.push((id, true));
         if let Some(block) = blocks.get(&id) {
-            match block.terminator.as_ref() {
-                Some(BytecodeTerminator::Jump(target)) => pending.push(*target),
+            let successors: Vec<BlockId> = match block.terminator.as_ref() {
+                Some(BytecodeTerminator::Jump(target)) => vec![*target],
                 Some(BytecodeTerminator::Branch {
                     then_block,
                     else_block,
                     ..
-                }) => {
-                    pending.push(*then_block);
-                    pending.push(*else_block);
-                }
+                }) => vec![*then_block, *else_block],
                 Some(
                     BytecodeTerminator::Return(_)
                     | BytecodeTerminator::Halt
                     | BytecodeTerminator::Unreachable,
                 )
-                | None => {}
+                | None => Vec::new(),
+            };
+            for successor in successors.into_iter().rev() {
+                if block_ids.contains(&successor) && !reachable.contains(&successor) {
+                    pending.push((successor, false));
+                }
             }
         }
     }
+    let reverse_postorder: Vec<BlockId> = postorder.into_iter().rev().collect();
+    let order: HashMap<BlockId, usize> = reverse_postorder
+        .iter()
+        .enumerate()
+        .map(|(index, id)| (*id, index))
+        .collect();
 
-    // Iterative dominator solution for the reachable control-flow graph.
-    let mut dominators: HashMap<BlockId, HashSet<BlockId>> = HashMap::new();
-    for id in &reachable {
-        dominators.insert(
-            *id,
-            if *id == f.entry {
-                HashSet::from([f.entry])
-            } else {
-                reachable.clone()
-            },
-        );
-    }
+    // Cooper-Harvey-Kennedy immediate-dominator iteration uses O(V + E) storage.
+    // Avoid a full HashSet of dominators per block: that becomes quadratic and can
+    // exhaust memory on a small, valid APXB file with many basic blocks.
+    let mut immediate_dominators = HashMap::new();
+    immediate_dominators.insert(f.entry, f.entry);
     loop {
         let mut changed = false;
-        for id in reachable.iter().copied().filter(|id| *id != f.entry) {
-            let preds: Vec<BlockId> = predecessors
-                .get(&id)
+        for block in reverse_postorder.iter().copied().skip(1) {
+            let mut incoming = predecessors
+                .get(&block)
                 .into_iter()
                 .flatten()
                 .copied()
-                .filter(|pred| reachable.contains(pred))
-                .collect();
-            let mut next = if let Some(first) = preds.first() {
-                dominators.get(first).cloned().unwrap_or_default()
-            } else {
-                HashSet::new()
+                .filter(|predecessor| immediate_dominators.contains_key(predecessor));
+            let Some(first) = incoming.next() else {
+                continue;
             };
-            for pred in preds.iter().skip(1) {
-                if let Some(pred_dominators) = dominators.get(pred) {
-                    next.retain(|candidate| pred_dominators.contains(candidate));
-                } else {
-                    next.clear();
+            let mut new_idom = first;
+            for predecessor in incoming {
+                if let Some(intersection) = intersect_dominators(
+                    new_idom,
+                    predecessor,
+                    &immediate_dominators,
+                    &order,
+                ) {
+                    new_idom = intersection;
                 }
             }
-            next.insert(id);
-            if dominators.get(&id) != Some(&next) {
-                dominators.insert(id, next);
+            if immediate_dominators.get(&block) != Some(&new_idom) {
+                immediate_dominators.insert(block, new_idom);
                 changed = true;
             }
         }
@@ -755,11 +761,20 @@ fn verify_ssa_dominance(f: &BytecodeFunction, errors: &mut Vec<BytecodeError>) {
         if !reachable.contains(&use_block) {
             return;
         }
-        if !reachable.contains(&definition.block)
-            || !dominators
-                .get(&use_block)
-                .is_some_and(|set| set.contains(&definition.block))
-        {
+
+        let mut cursor = Some(use_block);
+        let mut dominated = false;
+        while let Some(block) = cursor {
+            if block == definition.block {
+                dominated = true;
+                break;
+            }
+            if block == f.entry {
+                break;
+            }
+            cursor = immediate_dominators.get(&block).copied();
+        }
+        if !reachable.contains(&definition.block) || !dominated {
             errors.push(err(
                 span,
                 format!(
@@ -793,6 +808,23 @@ fn verify_ssa_dominance(f: &BytecodeFunction, errors: &mut Vec<BytecodeError>) {
             }
         }
     }
+}
+
+fn intersect_dominators(
+    mut left: BlockId,
+    mut right: BlockId,
+    immediate_dominators: &HashMap<BlockId, BlockId>,
+    order: &HashMap<BlockId, usize>,
+) -> Option<BlockId> {
+    while left != right {
+        while order.get(&left)? > order.get(&right)? {
+            left = *immediate_dominators.get(&left)?;
+        }
+        while order.get(&right)? > order.get(&left)? {
+            right = *immediate_dominators.get(&right)?;
+        }
+    }
+    Some(left)
 }
 
 fn define(
@@ -1093,13 +1125,58 @@ mod tests {
 
 #[cfg(test)]
 mod internal_error_tests {
-    use super::require_result;
-    use apolix_ir::ValueId;
+    use super::{
+        require_result, verify, BytecodeBlock, BytecodeFunction, BytecodeProgram,
+        BytecodeTerminator, BYTECODE_VERSION,
+    };
+    use apolix_ir::{BlockId, FunctionId, IrType, ValueId};
+    use apolix_lexer::Span;
 
     #[test]
     fn missing_result_register_is_an_error_not_a_panic() {
         assert!(require_result(None, "load").unwrap_err().contains("load"));
         assert_eq!(require_result(Some(ValueId(3)), "load"), Ok(ValueId(3)));
+    }
+
+    #[test]
+    fn verifies_large_control_flow_graphs_without_quadratic_dominator_storage() {
+        let span = Span {
+            start: 0,
+            end: 0,
+            line: 1,
+            column: 1,
+            end_line: 1,
+            end_column: 1,
+        };
+        let block_count = 10_000u32;
+        let blocks = (0..block_count)
+            .map(|index| BytecodeBlock {
+                id: BlockId(index),
+                instructions: Vec::new(),
+                terminator: Some(if index + 1 == block_count {
+                    BytecodeTerminator::Halt
+                } else {
+                    BytecodeTerminator::Jump(BlockId(index + 1))
+                }),
+            })
+            .collect();
+        let program = BytecodeProgram {
+            version: BYTECODE_VERSION,
+            name: "large-cfg".to_owned(),
+            functions: Vec::new(),
+            main: BytecodeFunction {
+                id: FunctionId(0),
+                name: "__apolix_main".to_owned(),
+                parameters: Vec::new(),
+                return_type: IrType::Unit,
+                locals: Vec::new(),
+                blocks,
+                entry: BlockId(0),
+                span,
+            },
+        };
+
+        verify(&program).expect("large but bounded CFG should verify");
     }
 }
 

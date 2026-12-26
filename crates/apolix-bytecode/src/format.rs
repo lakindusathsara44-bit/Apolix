@@ -292,23 +292,23 @@ impl<'a> R<'a> {
         self.p = e;
         Ok(s)
     }
+    fn array<const N: usize>(&mut self) -> Result<[u8; N], BytecodeError> {
+        self.take(N)?
+            .try_into()
+            .map_err(|_| err("truncated APXB payload"))
+    }
     fn u8(&mut self) -> Result<u8, BytecodeError> {
-        Ok(self.take(1)?[0])
+        let [byte] = self.array::<1>()?;
+        Ok(byte)
     }
     fn u32(&mut self) -> Result<u32, BytecodeError> {
-        Ok(u32::from_le_bytes(
-            self.take(4)?.try_into().expect("fixed size"),
-        ))
+        Ok(u32::from_le_bytes(self.array()?))
     }
     fn u64(&mut self) -> Result<u64, BytecodeError> {
-        Ok(u64::from_le_bytes(
-            self.take(8)?.try_into().expect("fixed size"),
-        ))
+        Ok(u64::from_le_bytes(self.array()?))
     }
     fn i64(&mut self) -> Result<i64, BytecodeError> {
-        Ok(i64::from_le_bytes(
-            self.take(8)?.try_into().expect("fixed size"),
-        ))
+        Ok(i64::from_le_bytes(self.array()?))
     }
     fn count(&mut self) -> Result<usize, BytecodeError> {
         let n = self.u32()? as usize;
@@ -594,26 +594,31 @@ pub fn decode(bytes: &[u8]) -> Result<BytecodeProgram, Vec<BytecodeError>> {
     if bytes.len() > MAX_FILE {
         return Err(vec![err("APXB file size limit exceeded")]);
     }
-    if bytes.len() < HEADER {
+    let Some(header) = bytes
+        .get(..HEADER)
+        .and_then(|h| <&[u8; HEADER]>::try_from(h).ok())
+    else {
         return Err(vec![err("truncated APXB header")]);
-    }
+    };
     if bytes.get(..4) != Some(&BYTECODE_MAGIC[..]) {
         return Err(vec![err("invalid APXB magic")]);
     }
-    let version = u16::from_le_bytes(bytes[4..6].try_into().expect("header length checked"));
+    let version = u16::from_le_bytes([header[4], header[5]]);
     if !(MIN_BYTECODE_VERSION..=BYTECODE_VERSION).contains(&version) {
         return Err(vec![err(format!("unsupported APXB version {version}"))]);
     }
-    if u16::from_le_bytes(bytes[6..8].try_into().expect("header length checked")) != 0 {
+    if u16::from_le_bytes([header[6], header[7]]) != 0 {
         return Err(vec![err("unsupported APXB flags")]);
     }
-    let len = u64::from_le_bytes(bytes[8..16].try_into().expect("header length checked"));
+    let len = u64::from_le_bytes(std::array::from_fn(|i| header[8 + i]));
     let len = usize::try_from(len).map_err(|_| vec![err("APXB payload length out of range")])?;
-    if len != bytes.len() - HEADER {
+    let Some(payload) = bytes.get(HEADER..) else {
+        return Err(vec![err("truncated APXB header")]);
+    };
+    if len != payload.len() {
         return Err(vec![err("APXB payload length mismatch")]);
     }
-    let expected = u32::from_le_bytes(bytes[16..20].try_into().expect("header length checked"));
-    let payload = &bytes[HEADER..];
+    let expected = u32::from_le_bytes(std::array::from_fn(|i| header[16 + i]));
     if crc32(payload) != expected {
         return Err(vec![err("APXB checksum mismatch")]);
     }

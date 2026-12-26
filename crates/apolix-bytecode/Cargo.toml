@@ -3,6 +3,7 @@ name = "apolix-bytecode"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [dependencies]
 apolix-ir = { path = "../apolix-ir" }

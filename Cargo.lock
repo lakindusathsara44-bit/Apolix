@@ -67,9 +67,6 @@ dependencies = [
 [[package]]
 name = "apolix-runtime"
 version = "0.1.0"
-dependencies = [
- "apolix-memory",
-]
 
 [[package]]
 name = "apolix-semantics"
@@ -78,7 +75,6 @@ dependencies = [
  "apolix-ast",
  "apolix-lexer",
  "apolix-parser",
- "apolix-types",
 ]
 
 [[package]]
@@ -93,5 +89,4 @@ dependencies = [
  "apolix-compiler",
  "apolix-ir",
  "apolix-lexer",
- "apolix-memory",
 ]

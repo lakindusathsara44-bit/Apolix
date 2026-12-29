@@ -27,6 +27,12 @@ jobs:
               new_lines = new.strip().splitlines()
               p = Path(path)
               source_lines = p.read_text().splitlines()
+              if len(old_lines) == 1:
+                  for index, line in enumerate(source_lines):
+                      if old_lines[0] in line:
+                          source_lines[index] = line.replace(old_lines[0], new_lines[0], 1)
+                          p.write_text("\n".join(source_lines) + "\n")
+                          return
               for start in range(len(source_lines) - len(old_lines) + 1):
                   candidate = source_lines[start:start + len(old_lines)]
                   if [line.strip() for line in candidate] == [line.strip() for line in old_lines]:

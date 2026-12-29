@@ -21,8 +21,11 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import textwrap
 
           def replace(path, old, new):
+              old = textwrap.dedent('          ' + old).strip('\\n')
+              new = textwrap.dedent('          ' + new).strip('\\n')
               p = Path(path)
               s = p.read_text()
               if old not in s:

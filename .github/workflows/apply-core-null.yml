@@ -1,0 +1,319 @@
+name: Apply Core Null Runtime
+on:
+  push:
+    branches:
+      - feat/core-null-runtime
+permissions:
+  contents: write
+jobs:
+  implement:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/core-null-runtime
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Apply Null support across the Core pipeline
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def replace(path, old, new):
+              p = Path(path)
+              s = p.read_text()
+              if old not in s:
+                  raise SystemExit(f"expected source anchor not found in {path}: {old[:100]!r}")
+              p.write_text(s.replace(old, new, 1))
+
+          replace("crates/apolix-ast/src/lib.rs",
+              """pub enum CoreTypeName {
+              Text,
+              Int,
+              Real,
+              Bool,
+              Byte,
+              Unit,
+              Named(String),
+          }""",
+              """pub enum CoreTypeName {
+              Text,
+              Int,
+              Real,
+              Bool,
+              Byte,
+              Unit,
+              Null,
+              Named(String),
+          }""")
+          replace("crates/apolix-ast/src/lib.rs",
+              """    Bool(bool, Span),
+              Identifier(String, Span),""",
+              """    Bool(bool, Span),
+              Null(Span),
+              Identifier(String, Span),""")
+          replace("crates/apolix-ast/src/lib.rs",
+              """            | Self::Bool(_, span)
+              | Self::Identifier(_, span) => *span,""",
+              """            | Self::Bool(_, span)
+              | Self::Null(span)
+              | Self::Identifier(_, span) => *span,""")
+
+          replace("crates/apolix-parser/src/core.rs",
+              """            K::TypeUnit => T::Unit,
+              K::Identifier(name) => T::Named(name),""",
+              """            K::TypeUnit => T::Unit,
+              K::Null => T::Null,
+              K::Identifier(name) => T::Named(name),""")
+          replace("crates/apolix-parser/src/core.rs",
+              """            K::False => Some(E::Bool(false, token.span)),
+              K::Identifier(name) => Some(E::Identifier(name, token.span)),""",
+              """            K::False => Some(E::Bool(false, token.span)),
+              K::Null => Some(E::Null(token.span)),
+              K::Identifier(name) => Some(E::Identifier(name, token.span)),""")
+
+          replace("crates/apolix-semantics/src/core.rs",
+              """            E::Bool(_, _) => Some(T::Bool),
+              E::Identifier(name, span) => match self.lookup(name) {""",
+              """            E::Bool(_, _) => Some(T::Bool),
+              E::Null(_) => Some(T::Null),
+              E::Identifier(name, span) => match self.lookup(name) {""")
+          replace("crates/apolix-semantics/src/core.rs",
+              """            T::Int | T::Real | T::Bool | T::Text => Some(T::Text),""",
+              """            T::Int | T::Real | T::Bool | T::Text | T::Null => Some(T::Text),""")
+          replace("crates/apolix-semantics/src/core.rs",
+              """    #[test]
+              fn accepts_dot_hello_world_and_infers_variable_types() {""",
+              """    #[test]
+              fn accepts_null_literals_and_null_equality() {
+                  let source = r#"apolix "Nulls" { main {
+                      let missing: Null := null;
+                      out(missing);
+                      out(null == null);
+                      out(to_text(null));
+                  } }"#;
+                  assert!(analyze_source(source).is_ok());
+              }
+
+              #[test]
+              fn accepts_dot_hello_world_and_infers_variable_types() {""")
+
+          replace("crates/apolix-ir/src/lib.rs",
+              """    Byte,
+              Unit,
+          }""",
+              """    Byte,
+              Unit,
+              Null,
+          }""")
+          replace("crates/apolix-ir/src/lib.rs",
+              """            CoreTypeName::Byte => Self::Byte,
+              CoreTypeName::Unit | CoreTypeName::Named(_) => Self::Unit,""",
+              """            CoreTypeName::Byte => Self::Byte,
+              CoreTypeName::Null => Self::Null,
+              CoreTypeName::Unit | CoreTypeName::Named(_) => Self::Unit,""")
+          replace("crates/apolix-ir/src/lib.rs",
+              """    Bool(bool),
+          }""",
+              """    Bool(bool),
+              Null,
+          }""")
+          replace("crates/apolix-ir/src/lib.rs",
+              """            CoreExpression::Bool(value, span) => Some((
+                  self.constant(Constant::Bool(*value), IrType::Bool, *span),
+                  IrType::Bool,
+              )),""",
+              """            CoreExpression::Bool(value, span) => Some((
+                  self.constant(Constant::Bool(*value), IrType::Bool, *span),
+                  IrType::Bool,
+              )),
+              CoreExpression::Null(span) => Some((
+                  self.constant(Constant::Null, IrType::Null, *span),
+                  IrType::Null,
+              )),""")
+
+          replace("crates/apolix-bytecode/src/lib.rs",
+              "pub const BYTECODE_VERSION: u16 = 2;",
+              "pub const BYTECODE_VERSION: u16 = 3;")
+          replace("crates/apolix-bytecode/src/lib.rs",
+              """        Constant::Bool(_) => IrType::Bool,""",
+              """        Constant::Bool(_) => IrType::Bool,
+              Constant::Null => IrType::Null,""")
+          replace("crates/apolix-bytecode/src/lib.rs",
+              "Some(IrType::Int | IrType::Real | IrType::Bool | IrType::Text) => {",
+              "Some(IrType::Int | IrType::Real | IrType::Bool | IrType::Text | IrType::Null) => {")
+          replace("crates/apolix-bytecode/src/lib.rs",
+              "ToText operand must be Int, Real, Bool or Text",
+              "ToText operand must be Int, Real, Bool, Text or Null")
+
+          replace("crates/apolix-bytecode/src/format.rs",
+              """            IrType::Unit => 5,
+          })""",
+              """            IrType::Unit => 5,
+              IrType::Null => 6,
+          })""")
+          replace("crates/apolix-bytecode/src/format.rs",
+              """                    Constant::Bool(v) => {
+                          self.u8(3);
+                          self.u8(*v as u8)
+                      }""",
+              """                    Constant::Bool(v) => {
+                          self.u8(3);
+                          self.u8(*v as u8)
+                      }
+                      Constant::Null => self.u8(4),""")
+          replace("crates/apolix-bytecode/src/format.rs",
+              """struct R<'a> {
+              b: &'a [u8],
+              p: usize,
+          }""",
+              """struct R<'a> {
+              b: &'a [u8],
+              p: usize,
+              version: u16,
+          }""")
+          replace("crates/apolix-bytecode/src/format.rs",
+              "            5 => Ok(IrType::Unit),",
+              "            5 => Ok(IrType::Unit),\n            6 if self.version >= 3 => Ok(IrType::Null),")
+          replace("crates/apolix-bytecode/src/format.rs",
+              "                    3 => Constant::Bool(self.bool()?),",
+              "                    3 => Constant::Bool(self.bool()?),\n                    4 if self.version >= 3 => Constant::Null,")
+          replace("crates/apolix-bytecode/src/format.rs",
+              "let mut r = R { b: payload, p: 0 };",
+              "let mut r = R { b: payload, p: 0, version };")
+          replace("crates/apolix-bytecode/src/format.rs",
+              "        ver[4] = 3;",
+              "        ver[4] = 4;")
+          replace("crates/apolix-bytecode/src/format.rs",
+              "fn to_text_operation_round_trips_in_apxb_v2()",
+              "fn to_text_operation_round_trips_in_apxb_v3()")
+          replace("crates/apolix-bytecode/src/format.rs",
+              "assert_eq!(program.version, 2);",
+              "assert_eq!(program.version, 3);")
+
+          replace("crates/apolix-vm/src/lib.rs",
+              """    Bool(bool),
+          }""",
+              """    Bool(bool),
+              Null,
+          }""")
+          replace("crates/apolix-vm/src/lib.rs",
+              "        Constant::Bool(value) => Ok(Value::Bool(*value)),",
+              "        Constant::Bool(value) => Ok(Value::Bool(*value)),\n        Constant::Null => Ok(Value::Null),")
+          replace("crates/apolix-vm/src/lib.rs",
+              "        (Value::Bool(a), Value::Bool(b)) => bool_binary(operator, *a, *b),",
+              """        (Value::Bool(a), Value::Bool(b)) => bool_binary(operator, *a, *b),
+              (Value::Null, Value::Null) => match operator {
+                  BinaryOperator::Equal => Ok(Value::Bool(true)),
+                  BinaryOperator::NotEqual => Ok(Value::Bool(false)),
+                  _ => Err("only equality is supported for Null values".to_owned()),
+              },""")
+          replace("crates/apolix-vm/src/lib.rs",
+              "        Value::Text(_) | Value::Bool(_) => f64::NAN,",
+              "        Value::Text(_) | Value::Bool(_) | Value::Null => f64::NAN,")
+          replace("crates/apolix-vm/src/lib.rs",
+              '        Value::Bool(_) => "Bool",',
+              '        Value::Bool(_) => "Bool",\n        Value::Null => "Null",')
+          replace("crates/apolix-vm/src/lib.rs",
+              "        Value::Bool(value) => value.to_string(),",
+              '        Value::Bool(value) => value.to_string(),\n        Value::Null => "null".to_owned(),')
+
+          replace("crates/apolix-parser/src/core.rs",
+              """    #[test]
+              fn preserves_operator_precedence() {""",
+              """    #[test]
+              fn parses_null_literal_in_core_expression() {
+                  let program = parse_core(r#"apolix "Null" { main { out(null); } }"#).unwrap();
+                  let S::Out { value: E::Null(_), .. } = &program.main[0] else {
+                      panic!("Null expression expected");
+                  };
+              }
+
+              #[test]
+              fn preserves_operator_precedence() {""")
+
+          with Path("crates/apolix-vm/src/lib.rs").open("a") as f:
+              f.write(r'''
+
+          #[cfg(test)]
+          mod null_tests {
+              use super::*;
+              use apolix_compiler::compile;
+
+              #[test]
+              fn null_values_run_compare_convert_and_round_trip() {
+                  let source = r#"apolix "NullRuntime" { main {
+                      let missing: Null := null;
+                      out(missing);
+                      out(null == null);
+                      out(null != null);
+                      out(to_text(null));
+                  } }"#;
+                  let program = compile(source).expect("Null program compiles");
+                  let bytes = apolix_bytecode::encode(&program).expect("Null bytecode encodes");
+                  let decoded = apolix_bytecode::decode(&bytes).expect("Null bytecode decodes");
+                  let mut output = Vec::new();
+                  run(&decoded, &mut output).expect("Null program runs");
+                  assert_eq!(String::from_utf8(output).unwrap(), "null\\ntrue\\nfalse\\nnull\\n");
+              }
+          }
+          ''')
+
+          with Path("docs/TYPE_SYSTEM.md").open("a") as f:
+              f.write("""
+          
+          ## Null (Core 0.2)
+          
+          The Core 0.2 type system includes the explicit Null type and null literal.
+          A Null value can be stored in a let/var binding, returned from a function
+          whose declared return type is Null, displayed with out, compared with
+          another Null value using equality and inequality, and converted to text
+          with to_text(null). Null is a distinct type; it is not implicitly
+          compatible with Text, numeric, or Boolean types. Nullable wrappers,
+          coalescing, and safe member access are not part of this increment.
+          """)
+
+          p = Path("docs/BYTECODE_SPEC.md")
+          s = p.read_text().replace("# Apolix Bytecode and APXB File Format 0.2", "# Apolix Bytecode and APXB File Format 0.3")
+          s = s.replace("APXB 0.1/0.2 encoding and decoding", "APXB 0.1/0.2/0.3 encoding and decoding")
+          s = s.replace("pub const BYTECODE_VERSION: u16 = 2;", "pub const BYTECODE_VERSION: u16 = 3;")
+          s = s.replace("## APXB container (versions 0.1 and 0.2)", "## APXB container (versions 0.1, 0.2 and 0.3)")
+          s = s.replace("Format version (1 or 2)", "Format version (1, 2 or 3)")
+          tick = chr(96)
+          s = s.replace("APXB 0.2 adds opcode tag 7 for " + tick + "ToText" + tick + "; APXB 0.1 remains readable and cannot contain that opcode.", "APXB 0.2 adds opcode tag 7 for ToText. APXB 0.3 adds the Null type tag and Null constant tag. Earlier versions remain readable and cannot contain version-3 tags.")
+          s = s.replace("APXB 0.2 adds the " + tick + "ToText" + tick + " operation. The decoder continues to accept APXB 0.1 files that do not contain version-0.2 operations. Encoders emit version 0.2.", "APXB 0.2 adds the ToText operation; APXB 0.3 adds the Null type and literal. The decoder continues to accept APXB 0.1/0.2 files that do not contain newer tags. Encoders emit version 0.3.")
+          s = s.replace("No arrays, records, closures, exceptions, async, or Web instructions.", "Arrays, records, closures, exceptions, async, and Web instructions are not yet implemented.")
+          p.write_text(s)
+
+          p = Path("README.md")
+          s = p.read_text().replace("current encoder emits APXB 0.2; decoder accepts supported APXB 0.1/0.2 files", "current encoder emits APXB 0.3; decoder accepts supported APXB 0.1/0.2/0.3 files")
+          s = s.replace("Bytecode and APXB 0.2 Format", "Bytecode and APXB 0.3 Format")
+          s = s.replace("Bytecode 0.2:", "Bytecode 0.3:")
+          s = s.replace("APXB 0.2 supports " + tick + "ToText" + tick + " and can still decode compatible APXB 0.1 files.", "APXB 0.3 supports ToText and Null values, and can still decode compatible APXB 0.1/0.2 files.")
+          p.write_text(s)
+
+          p = Path("docs/CORE_LANGUAGE_BASELINE.md")
+          s = p.read_text().replace("APXB 0.2,", "APXB 0.3,")
+          s = s.replace("APXB 0.1 and 0.2 are not language versions. The current encoder emits APXB 0.2; the decoder accepts supported 0.1/0.2 files subject to verification.", "APXB 0.1, 0.2 and 0.3 are not language versions. The current encoder emits APXB 0.3; the decoder accepts supported 0.1/0.2/0.3 files subject to verification.")
+          old = tick + "null" + tick + " is recognized by the lexer, but the core parser does not accept it as an expression and reports a syntax error. Nullable/optional types are not implemented."
+          new = "The core parser and runtime support the null literal as the distinct Null type. Null values can be stored, returned, displayed, compared with equality/inequality, and passed to to_text. Nullable wrappers, null coalescing, and safe member access are not implemented."
+          s = s.replace(old, new)
+          p.write_text(s)
+          PY
+      - name: Format and verify
+        run: |
+          cargo fmt --all
+          cargo test --workspace
+          cargo clippy --workspace --all-targets -- -D warnings
+      - name: Commit implementation
+        shell: bash
+        run: |
+          rm .github/workflows/apply-core-null.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add crates docs README.md
+          git commit -m "feat(core): support Null values end to end"
+          git push origin HEAD:feat/core-null-runtime

@@ -365,7 +365,9 @@ pub fn verify(program: &BytecodeProgram) -> Result<(), Vec<BytecodeError>> {
         }
         if program.version < 3
             && (f.return_type == IrType::Null
-                || f.parameters.iter().any(|parameter| parameter.ty == IrType::Null)
+                || f.parameters
+                    .iter()
+                    .any(|parameter| parameter.ty == IrType::Null)
                 || f.locals.iter().any(|local| local.ty == IrType::Null)
                 || f.blocks
                     .iter()

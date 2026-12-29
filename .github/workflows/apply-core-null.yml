@@ -21,11 +21,19 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import textwrap
+
+          def normalize(text):
+              lines = text.strip('\\n').splitlines()
+              if not lines:
+                  return ''
+              return '\\n'.join([lines[0].strip()] + [
+                  line[10:] if line.startswith('          ') else line
+                  for line in lines[1:]
+              ])
 
           def replace(path, old, new):
-              old = textwrap.dedent('          ' + old.strip()).strip('\\n')
-              new = textwrap.dedent('          ' + new.strip()).strip('\\n')
+              old = normalize(old)
+              new = normalize(new)
               p = Path(path)
               s = p.read_text()
               if old not in s:

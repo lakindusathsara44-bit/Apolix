@@ -273,6 +273,24 @@ jobs:
               #[test]
               fn preserves_operator_precedence() {""")
 
+          replace("crates/apolix-vm/tests/execution.rs",
+              """#[test]
+              fn unsupported_null_literal_is_rejected_by_the_parser() {
+                  let errors = apolix_compiler::check(r#"apolix "Null" { main { out(null); } }"#)
+                      .expect_err("null is tokenized but is not a supported core expression");
+                  assert!(
+                      errors
+                          .iter()
+                          .any(|error| error.message == "expected expression"),
+                      "unexpected diagnostics: {errors:?}"
+                  );
+              }""",
+              """#[test]
+              fn null_literal_is_supported_by_the_core_parser() {
+                  let source = r#"apolix "Null" { main { out(null); } }"#;
+                  assert!(apolix_compiler::check(source).is_ok());
+              }""")
+
           with Path("crates/apolix-vm/src/lib.rs").open("a") as f:
               f.write(r'''
 

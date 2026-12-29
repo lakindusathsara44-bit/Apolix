@@ -282,7 +282,7 @@ jobs:
                   let decoded = apolix_bytecode::decode(&bytes).expect("Null bytecode decodes");
                   let mut output = Vec::new();
                   run(&decoded, &mut output).expect("Null program runs");
-                  assert_eq!(String::from_utf8(output).unwrap(), "null\\ntrue\\nfalse\\nnull\\n");
+                  assert_eq!(String::from_utf8(output).unwrap(), "null\ntrue\nfalse\nnull\n");
               }
           }
           ''')

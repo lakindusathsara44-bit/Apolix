@@ -23,10 +23,10 @@ jobs:
           from pathlib import Path
 
           def normalize(text):
-              lines = text.strip('\\n').splitlines()
+              lines = text.strip().splitlines()
               if not lines:
                   return ''
-              return '\\n'.join([lines[0].strip()] + [
+              return '\n'.join([lines[0].strip()] + [
                   line[10:] if line.startswith('          ') else line
                   for line in lines[1:]
               ])

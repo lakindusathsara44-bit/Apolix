@@ -87,11 +87,24 @@ jobs:
               | Self::Null(span)
               | Self::Identifier(_, span) => *span,""")
 
+          replace("crates/apolix-lexer/src/lib.rs",
+              """    TypeByte,
+              TypeUnit,""",
+              """    TypeByte,
+              TypeUnit,
+              TypeNull,""")
+          replace("crates/apolix-lexer/src/lib.rs",
+              '            Self::TypeUnit => "unit",',
+              '            Self::TypeUnit => "unit",\n            Self::TypeNull => "Null",')
+          replace("crates/apolix-lexer/src/lib.rs",
+              '        "Unit" => TokenKind::TypeUnit,',
+              '        "Unit" => TokenKind::TypeUnit,\n        "Null" => TokenKind::TypeNull,')
+
           replace("crates/apolix-parser/src/core.rs",
               """            K::TypeUnit => T::Unit,
               K::Identifier(name) => T::Named(name),""",
               """            K::TypeUnit => T::Unit,
-              K::Null => T::Null,
+              K::TypeNull => T::Null,
               K::Identifier(name) => T::Named(name),""")
           replace("crates/apolix-parser/src/core.rs",
               """            K::False => Some(E::Bool(false, token.span)),

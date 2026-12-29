@@ -30,6 +30,7 @@ pub enum IrType {
     Bool,
     Byte,
     Unit,
+    Null,
 }
 
 impl From<&CoreTypeName> for IrType {
@@ -40,6 +41,7 @@ impl From<&CoreTypeName> for IrType {
             CoreTypeName::Real => Self::Real,
             CoreTypeName::Bool => Self::Bool,
             CoreTypeName::Byte => Self::Byte,
+            CoreTypeName::Null => Self::Null,
             CoreTypeName::Unit | CoreTypeName::Named(_) => Self::Unit,
         }
     }
@@ -128,6 +130,7 @@ pub enum Constant {
     Real(String),
     Text(String),
     Bool(bool),
+    Null,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -840,6 +843,10 @@ impl<'a> FunctionBuilder<'a> {
             CoreExpression::Bool(value, span) => Some((
                 self.constant(Constant::Bool(*value), IrType::Bool, *span),
                 IrType::Bool,
+            )),
+            CoreExpression::Null(span) => Some((
+                self.constant(Constant::Null, IrType::Null, *span),
+                IrType::Null,
             )),
             CoreExpression::Identifier(name, span) => {
                 let Some(binding) = self.lookup(name) else {

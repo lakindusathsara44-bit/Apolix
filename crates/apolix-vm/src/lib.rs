@@ -55,6 +55,7 @@ pub enum Value {
     Real(f64),
     Text(String),
     Bool(bool),
+    Null,
 }
 
 /// An error raised while executing a verified program.
@@ -411,6 +412,7 @@ fn constant_value(constant: &Constant) -> Result<Value, String> {
         }
         Constant::Text(text) => Ok(Value::Text(text.clone())),
         Constant::Bool(value) => Ok(Value::Bool(*value)),
+        Constant::Null => Ok(Value::Null),
     }
 }
 
@@ -447,6 +449,11 @@ fn binary(operator: BinaryOperator, left: &Value, right: &Value) -> Result<Value
         }
         (Value::Text(a), Value::Text(b)) => text_binary(operator, a, b),
         (Value::Bool(a), Value::Bool(b)) => bool_binary(operator, *a, *b),
+        (Value::Null, Value::Null) => match operator {
+            BinaryOperator::Equal => Ok(Value::Bool(true)),
+            BinaryOperator::NotEqual => Ok(Value::Bool(false)),
+            _ => Err("only equality is supported for Null values".to_owned()),
+        },
         _ => Err(format!(
             "operator cannot be applied to {} and {}",
             type_name(left),
@@ -543,7 +550,7 @@ fn as_real(value: &Value) -> f64 {
     match value {
         Value::Int(value) => *value as f64,
         Value::Real(value) => *value,
-        Value::Text(_) | Value::Bool(_) => f64::NAN,
+        Value::Text(_) | Value::Bool(_) | Value::Null => f64::NAN,
     }
 }
 
@@ -553,6 +560,7 @@ fn type_name(value: &Value) -> &'static str {
         Value::Real(_) => "Real",
         Value::Text(_) => "Text",
         Value::Bool(_) => "Bool",
+        Value::Null => "Null",
     }
 }
 
@@ -569,5 +577,32 @@ fn display_value(value: &Value) -> String {
         }
         Value::Text(text) => text.clone(),
         Value::Bool(value) => value.to_string(),
+        Value::Null => "null".to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod null_tests {
+    use super::*;
+    use apolix_compiler::compile;
+
+    #[test]
+    fn null_values_run_compare_convert_and_round_trip() {
+        let source = r#"apolix "NullRuntime" { main {
+            let missing: Null := null;
+            out(missing);
+            out(null == null);
+            out(null != null);
+            out(to_text(null));
+        } }"#;
+        let program = compile(source).expect("Null program compiles");
+        let bytes = apolix_bytecode::encode(&program).expect("Null bytecode encodes");
+        let decoded = apolix_bytecode::decode(&bytes).expect("Null bytecode decodes");
+        let mut output = Vec::new();
+        run(&decoded, &mut output).expect("Null program runs");
+        assert_eq!(
+            String::from_utf8(output).unwrap(),
+            "null\ntrue\nfalse\nnull\n"
+        );
     }
 }

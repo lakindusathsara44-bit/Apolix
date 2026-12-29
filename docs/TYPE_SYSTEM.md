@@ -42,3 +42,14 @@ The exact supported rules are maintained in [Core Language Baseline 0.2](CORE_LA
 - Improved type diagnostics and a dedicated type-system conformance suite.
 
 Do not use a planned type or feature in user programs until its implementation and documentation are complete.
+
+
+## Null (Core 0.2)
+
+The Core 0.2 type system includes the explicit Null type and null literal.
+A Null value can be stored in a let/var binding, returned from a function
+whose declared return type is Null, displayed with out, compared with
+another Null value using equality and inequality, and converted to text
+with to_text(null). Null is a distinct type; it is not implicitly
+compatible with Text, numeric, or Boolean types. Nullable wrappers,
+coalescing, and safe member access are not part of this increment.

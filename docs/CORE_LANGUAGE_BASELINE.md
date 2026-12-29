@@ -1,7 +1,7 @@
 # Apolix Core Language Baseline 0.2
 
 **Status:** implementation-aligned baseline for the currently supported language subset. This document is not a 1.0 language freeze.
-**Applies to:** `parse_core`, `analyze_core`, the typed IR, APXB 0.2, and the bytecode VM.
+**Applies to:** `parse_core`, `analyze_core`, the typed IR, APXB 0.3, and the bytecode VM.
 **Normative intent:** where this document says "supported", it describes behavior that must be covered by conformance tests. Unimplemented syntax and types are not part of the supported language.
 
 The standalone [Formal Grammar 0.2](FORMAL_GRAMMAR.md) document contains the lexical productions and complete parser grammar. This baseline remains authoritative for semantic and runtime behavior.
@@ -150,7 +150,7 @@ Static rules in the current core analyzer:
 - `+` supports numeric addition or `Text` concatenation.
 - Logical operators require `Bool`; conditions require `Bool`; repeat counts require `Int`.
 - Equality requires matching types. Ordering supports matching numeric types or two `Text` values.
-- `null` is recognized by the lexer, but the core parser does not accept it as an expression and reports a syntax error. Nullable/optional types are not implemented.
+- The core parser and runtime support the null literal as the distinct Null type. Null values can be stored, returned, displayed, compared with equality/inequality, and passed to to_text. Nullable wrappers, null coalescing, and safe member access are not implemented.
 - Type inference currently covers local declarations from their initializer. General generic inference and inferred function signatures are not implemented.
 - Assignment, initializer, argument, and return compatibility currently requires exact type equality; mixed numeric operands are promoted for arithmetic, but there is no general implicit numeric conversion at binding boundaries.
 
@@ -169,7 +169,7 @@ Static rules in the current core analyzer:
 
 - The 0.x language remains experimental. Syntax or semantics may change between minor versions, but changes must be documented.
 - The legacy v0.1 parser API remains separate; the current CLI uses the core parser pipeline.
-- APXB is a separate binary-format version. APXB 0.1 and 0.2 are not language versions. The current encoder emits APXB 0.2; the decoder accepts supported 0.1/0.2 files subject to verification.
+- APXB is a separate binary-format version. APXB 0.1, 0.2 and 0.3 are not language versions. The current encoder emits APXB 0.3; the decoder accepts supported 0.1/0.2/0.3 files subject to verification.
 - No promise of source or bytecode compatibility is made for 1.0 until the 1.0 compatibility policy is approved.
 - A feature is supported only when parser, semantic analysis, lowering, verifier, VM (where applicable), tests, and documentation agree.
 

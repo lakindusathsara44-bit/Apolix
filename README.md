@@ -11,7 +11,7 @@
 - **Implementation language:** Rust
 - **License:** Apache-2.0
 - **Source extension:** `.apxl`
-- **Bytecode extension:** `.apxb` (current encoder emits APXB 0.2; decoder accepts supported APXB 0.1/0.2 files)
+- **Bytecode extension:** `.apxb` (current encoder emits APXB 0.3; decoder accepts supported APXB 0.1/0.2/0.3 files)
 - **Project configuration:** `apolix.toml` (schema to be specified)
 - **CLI:** `apolix`
 - **Initial execution target:** custom Apolix bytecode virtual machine
@@ -50,7 +50,7 @@
 - [Core Syntax 0.2](docs/CORE_SYNTAX.md)
 - [Core AST and Parser](docs/CORE_AST.md)
 - [Typed IR 0.1](docs/IR_SPEC.md)
-- [Bytecode and APXB 0.2 Format](docs/BYTECODE_SPEC.md)
+- [Bytecode and APXB 0.3 Format](docs/BYTECODE_SPEC.md)
 - [Native Backend Conformance Contract](docs/NATIVE_BACKEND_CONFORMANCE.md) — required VM-equivalence gate for future native backends
 - [Development Roadmap](docs/ROADMAP.md)
 - [Apolix Web Design Proposal](docs/WEB_DESIGN.md)
@@ -63,7 +63,7 @@
 - Semantic Analyzer v0.1: legacy AST checks remain available through `analyze`.
 - Semantic Analyzer 0.2: `analyze_core` checks the new AST, including Dot Syntax, with initial scope, mutability, inference, expression, function, and return checks.
 - Typed IR 0.1: `lower` converts semantically checked core programs into typed virtual values, local slots, functions, and control-flow basic blocks; `validate` checks initial structural invariants.
-- Bytecode 0.2: `apolix-bytecode::lower` translates validated IR into versioned bytecode; `verify` checks structure, types, register/local bounds, CFG reachability, and SSA dominance. APXB 0.2 supports `ToText` and can still decode compatible APXB 0.1 files.
+- Bytecode 0.3: `apolix-bytecode::lower` translates validated IR into versioned bytecode; `verify` checks structure, types, register/local bounds, CFG reachability, and SSA dominance. APXB 0.3 supports ToText and Null values, and can still decode compatible APXB 0.1/0.2 files.
 - Apolix Web: design proposal only; no Web DSL parser or HTML/CSS generator exists yet.
 - Bytecode VM 0.2: executes verified APXB instructions with function calls (including call statements), explicit call frames, checked arithmetic, `to_text`, runtime diagnostics, and configurable call-depth and dispatch-step limits.
 - CLI: `apolix check <file.apxl>` checks source files; `apolix run <file.apxl>` compiles and executes them.

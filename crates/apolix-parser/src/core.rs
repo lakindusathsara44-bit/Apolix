@@ -313,6 +313,7 @@ impl CoreParser {
             K::TypeBool => T::Bool,
             K::TypeByte => T::Byte,
             K::TypeUnit => T::Unit,
+            K::TypeNull => T::Null,
             K::Identifier(name) => T::Named(name),
             _ => {
                 self.error(token.span, "expected a type name");
@@ -644,6 +645,7 @@ impl CoreParser {
             K::String(value) => Some(E::Text(value, token.span)),
             K::True => Some(E::Bool(true, token.span)),
             K::False => Some(E::Bool(false, token.span)),
+            K::Null => Some(E::Null(token.span)),
             K::Identifier(name) => Some(E::Identifier(name, token.span)),
             K::Plus | K::Minus | K::Not | K::Bang => {
                 let operator = match token.kind {
@@ -741,6 +743,17 @@ mod tests {
         assert_eq!(program.name, "FirstProgram");
         assert_eq!(program.functions.len(), 1);
         assert_eq!(program.main.len(), 7);
+    }
+
+    #[test]
+    fn parses_null_literal_in_core_expression() {
+        let program = parse_core(r#"apolix "Null" { main { out(null); } }"#).unwrap();
+        let S::Out {
+            value: E::Null(_), ..
+        } = &program.main[0]
+        else {
+            panic!("Null expression expected");
+        };
     }
 
     #[test]

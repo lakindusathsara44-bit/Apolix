@@ -71,6 +71,7 @@ impl W {
             IrType::Bool => 3,
             IrType::Byte => 4,
             IrType::Unit => 5,
+            IrType::Null => 6,
         })
     }
     fn func(&mut self, x: FunctionId) {
@@ -157,6 +158,7 @@ impl W {
                         self.u8(3);
                         self.u8(*v as u8)
                     }
+                    Constant::Null => self.u8(4),
                 }
             }
             BytecodeOperation::LoadLocal { destination, local } => {
@@ -278,6 +280,7 @@ impl W {
 struct R<'a> {
     b: &'a [u8],
     p: usize,
+    version: u16,
 }
 impl<'a> R<'a> {
     fn take(&mut self, n: usize) -> Result<&'a [u8], BytecodeError> {
@@ -353,6 +356,7 @@ impl<'a> R<'a> {
             3 => Ok(IrType::Bool),
             4 => Ok(IrType::Byte),
             5 => Ok(IrType::Unit),
+            6 if self.version >= 3 => Ok(IrType::Null),
             _ => Err(err("unknown APXB type tag")),
         }
     }
@@ -454,6 +458,7 @@ impl<'a> R<'a> {
                     1 => Constant::Real(self.str()?),
                     2 => Constant::Text(self.str()?),
                     3 => Constant::Bool(self.bool()?),
+                    4 if self.version >= 3 => Constant::Null,
                     _ => return Err(err("unknown APXB constant tag")),
                 };
                 BytecodeOperation::Constant {
@@ -622,7 +627,11 @@ pub fn decode(bytes: &[u8]) -> Result<BytecodeProgram, Vec<BytecodeError>> {
     if crc32(payload) != expected {
         return Err(vec![err("APXB checksum mismatch")]);
     }
-    let mut r = R { b: payload, p: 0 };
+    let mut r = R {
+        b: payload,
+        p: 0,
+        version,
+    };
     let program = r.program(version).map_err(|e| vec![e])?;
     if r.p != payload.len() {
         return Err(vec![err("trailing bytes after APXB program")]);
@@ -709,19 +718,19 @@ mod tests {
         *crc.last_mut().unwrap() ^= 1;
         assert!(decode(&crc).is_err());
         let mut ver = b.clone();
-        ver[4] = 3;
+        ver[4] = 4;
         assert!(decode(&ver).is_err());
         let mut flags = b;
         flags[6] = 1;
         assert!(decode(&flags).is_err())
     }
     #[test]
-    fn to_text_operation_round_trips_in_apxb_v2() {
+    fn to_text_operation_round_trips_in_apxb_v3() {
         let ast = parse_core(r#"apolix "ToText" { main { out(to_text(7)); } }"#).expect("parse");
         let sem = analyze_core(&ast).expect("semantic");
         let ir = apolix_ir::lower(&ast, &sem).expect("IR");
         let program = crate::lower(&ir).expect("bytecode");
-        assert_eq!(program.version, 2);
+        assert_eq!(program.version, 3);
         let bytes = encode(&program).expect("encode");
         assert_eq!(decode(&bytes).expect("decode"), program);
     }

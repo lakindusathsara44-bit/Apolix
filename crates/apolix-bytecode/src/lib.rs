@@ -11,7 +11,7 @@ use apolix_lexer::Span;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
-pub const BYTECODE_VERSION: u16 = 2;
+pub const BYTECODE_VERSION: u16 = 3;
 pub const MIN_BYTECODE_VERSION: u16 = 1;
 
 /// Resource ceilings enforced before a bytecode program can reach the VM.
@@ -316,6 +316,7 @@ fn constant_type(c: &Constant) -> IrType {
         Constant::Real(_) => IrType::Real,
         Constant::Text(_) => IrType::Text,
         Constant::Bool(_) => IrType::Bool,
+        Constant::Null => IrType::Null,
     }
 }
 
@@ -361,6 +362,27 @@ pub fn verify(program: &BytecodeProgram) -> Result<(), Vec<BytecodeError>> {
                 })
         {
             errors.push(err(f.span, "ToText requires APXB version 0.2 or newer"));
+        }
+        if program.version < 3
+            && (f.return_type == IrType::Null
+                || f.parameters
+                    .iter()
+                    .any(|parameter| parameter.ty == IrType::Null)
+                || f.locals.iter().any(|local| local.ty == IrType::Null)
+                || f.blocks
+                    .iter()
+                    .flat_map(|block| &block.instructions)
+                    .any(|instruction| {
+                        matches!(
+                            &instruction.operation,
+                            BytecodeOperation::Constant {
+                                constant: Constant::Null,
+                                ..
+                            }
+                        )
+                    }))
+        {
+            errors.push(err(f.span, "Null requires APXB version 0.3 or newer"));
         }
         verify_function(f, &functions, &mut errors);
     }
@@ -532,7 +554,9 @@ fn verify_function(
                     destination,
                     operand,
                 } => match value_type(*operand, span, &defs, errors) {
-                    Some(IrType::Int | IrType::Real | IrType::Bool | IrType::Text) => {
+                    Some(
+                        IrType::Int | IrType::Real | IrType::Bool | IrType::Text | IrType::Null,
+                    ) => {
                         define(
                             *destination,
                             IrType::Text,
@@ -542,7 +566,10 @@ fn verify_function(
                             errors,
                         );
                     }
-                    _ => errors.push(err(span, "ToText operand must be Int, Real, Bool or Text")),
+                    _ => errors.push(err(
+                        span,
+                        "ToText operand must be Int, Real, Bool, Text or Null",
+                    )),
                 },
             }
         }
@@ -980,6 +1007,19 @@ mod tests {
         b.version += 1;
         assert!(verify(&b).is_err());
     }
+    #[test]
+    fn null_values_require_apxb_v3() {
+        let mut program = compile(r#"apolix "Null" { main { out(null); } }"#);
+        program.version = 2;
+        let errors = verify(&program).expect_err("Null requires APXB v3");
+        assert!(
+            errors
+                .iter()
+                .any(|error| error.message == "Null requires APXB version 0.3 or newer"),
+            "unexpected diagnostics: {errors:?}"
+        );
+    }
+
     #[test]
     fn rejects_undefined_registers() {
         let mut b = compile(".l 1");

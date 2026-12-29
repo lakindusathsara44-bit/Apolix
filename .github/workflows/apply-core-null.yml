@@ -36,7 +36,7 @@ jobs:
                       for line in new_lines:
                           relative = len(line) - len(line.lstrip()) - new_base
                           replacement.append(" " * max(0, base_indent + relative) + line.strip())
-                      p.write_text("\\n".join(source_lines[:start] + replacement + source_lines[start + len(old_lines):]) + "\\n")
+                      p.write_text("\n".join(source_lines[:start] + replacement + source_lines[start + len(old_lines):]) + "\n")
                       return
               raise SystemExit(f"expected source anchor not found in {path}: {old_lines[0]!r}")
 

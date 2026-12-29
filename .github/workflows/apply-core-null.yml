@@ -24,8 +24,8 @@ jobs:
           import textwrap
 
           def replace(path, old, new):
-              old = textwrap.dedent('          ' + old).strip('\\n')
-              new = textwrap.dedent('          ' + new).strip('\\n')
+              old = textwrap.dedent('          ' + old.strip()).strip('\\n')
+              new = textwrap.dedent('          ' + new.strip()).strip('\\n')
               p = Path(path)
               s = p.read_text()
               if old not in s:

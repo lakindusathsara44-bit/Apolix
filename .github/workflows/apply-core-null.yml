@@ -22,23 +22,23 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
 
-          def normalize(text):
-              lines = text.strip().splitlines()
-              if not lines:
-                  return ''
-              return '\n'.join([lines[0].strip()] + [
-                  line[10:] if line.startswith('          ') else line
-                  for line in lines[1:]
-              ])
-
           def replace(path, old, new):
-              old = normalize(old)
-              new = normalize(new)
+              old_lines = old.strip().splitlines()
+              new_lines = new.strip().splitlines()
               p = Path(path)
-              s = p.read_text()
-              if old not in s:
-                  raise SystemExit(f"expected source anchor not found in {path}: {old[:100]!r}")
-              p.write_text(s.replace(old, new, 1))
+              source_lines = p.read_text().splitlines()
+              for start in range(len(source_lines) - len(old_lines) + 1):
+                  candidate = source_lines[start:start + len(old_lines)]
+                  if [line.strip() for line in candidate] == [line.strip() for line in old_lines]:
+                      base_indent = len(candidate[0]) - len(candidate[0].lstrip())
+                      new_base = len(new_lines[0]) - len(new_lines[0].lstrip())
+                      replacement = []
+                      for line in new_lines:
+                          relative = len(line) - len(line.lstrip()) - new_base
+                          replacement.append(" " * max(0, base_indent + relative) + line.strip())
+                      p.write_text("\\n".join(source_lines[:start] + replacement + source_lines[start + len(old_lines):]) + "\\n")
+                      return
+              raise SystemExit(f"expected source anchor not found in {path}: {old_lines[0]!r}")
 
           replace("crates/apolix-ast/src/lib.rs",
               """pub enum CoreTypeName {

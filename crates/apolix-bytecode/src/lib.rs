@@ -11,7 +11,7 @@ use apolix_lexer::Span;
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
-pub const BYTECODE_VERSION: u16 = 2;
+pub const BYTECODE_VERSION: u16 = 3;
 pub const MIN_BYTECODE_VERSION: u16 = 1;
 
 /// Resource ceilings enforced before a bytecode program can reach the VM.
@@ -316,6 +316,7 @@ fn constant_type(c: &Constant) -> IrType {
         Constant::Real(_) => IrType::Real,
         Constant::Text(_) => IrType::Text,
         Constant::Bool(_) => IrType::Bool,
+        Constant::Null => IrType::Null,
     }
 }
 
@@ -532,7 +533,9 @@ fn verify_function(
                     destination,
                     operand,
                 } => match value_type(*operand, span, &defs, errors) {
-                    Some(IrType::Int | IrType::Real | IrType::Bool | IrType::Text) => {
+                    Some(
+                        IrType::Int | IrType::Real | IrType::Bool | IrType::Text | IrType::Null,
+                    ) => {
                         define(
                             *destination,
                             IrType::Text,
@@ -542,7 +545,10 @@ fn verify_function(
                             errors,
                         );
                     }
-                    _ => errors.push(err(span, "ToText operand must be Int, Real, Bool or Text")),
+                    _ => errors.push(err(
+                        span,
+                        "ToText operand must be Int, Real, Bool, Text or Null",
+                    )),
                 },
             }
         }

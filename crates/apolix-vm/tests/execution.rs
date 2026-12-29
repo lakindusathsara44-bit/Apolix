@@ -286,15 +286,9 @@ fn parser_requires_statement_separators() {
 }
 
 #[test]
-fn unsupported_null_literal_is_rejected_by_the_parser() {
-    let errors = apolix_compiler::check(r#"apolix "Null" { main { out(null); } }"#)
-        .expect_err("null is tokenized but is not a supported core expression");
-    assert!(
-        errors
-            .iter()
-            .any(|error| error.message == "expected expression"),
-        "unexpected diagnostics: {errors:?}"
-    );
+fn null_literal_is_supported_by_the_core_parser() {
+    let source = r#"apolix "Null" { main { out(null); } }"#;
+    assert!(apolix_compiler::check(source).is_ok());
 }
 
 #[test]

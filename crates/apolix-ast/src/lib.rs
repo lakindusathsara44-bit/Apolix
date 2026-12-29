@@ -172,6 +172,7 @@ pub enum CoreTypeName {
     Bool,
     Byte,
     Unit,
+    Null,
     Named(String),
 }
 
@@ -255,6 +256,7 @@ pub enum CoreExpression {
     Real(String, Span),
     Text(String, Span),
     Bool(bool, Span),
+    Null(Span),
     Identifier(String, Span),
     Unary {
         operator: CoreUnaryOperator,
@@ -285,6 +287,7 @@ impl CoreExpression {
             | Self::Real(_, span)
             | Self::Text(_, span)
             | Self::Bool(_, span)
+            | Self::Null(span)
             | Self::Identifier(_, span) => *span,
             Self::Unary { span, .. }
             | Self::Binary { span, .. }

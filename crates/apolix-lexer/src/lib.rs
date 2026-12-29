@@ -79,6 +79,7 @@ pub enum TokenKind {
     TypeBoolean,
     TypeByte,
     TypeUnit,
+    TypeNull,
 
     // Values and control flow
     True,
@@ -187,6 +188,7 @@ impl TokenKind {
             Self::TypeBoolean => "boolean",
             Self::TypeByte => "byte",
             Self::TypeUnit => "unit",
+            Self::TypeNull => "Null",
             Self::True => "true",
             Self::False => "false",
             Self::Null => "null",
@@ -620,6 +622,7 @@ fn keyword(text: &str) -> Option<TokenKind> {
         "Bool" => TokenKind::TypeBool,
         "Byte" => TokenKind::TypeByte,
         "Unit" => TokenKind::TypeUnit,
+        "Null" => TokenKind::TypeNull,
         "project" => TokenKind::Project,
         "begin" => TokenKind::Begin,
         "finish" => TokenKind::Finish,

@@ -291,6 +291,7 @@ impl CoreAnalyzer {
             E::Real(_, _) => Some(T::Real),
             E::Text(_, _) => Some(T::Text),
             E::Bool(_, _) => Some(T::Bool),
+            E::Null(_) => Some(T::Null),
             E::Identifier(name, span) => match self.lookup(name) {
                 Some(variable) => Some(variable.ty.clone()),
                 None => {
@@ -432,7 +433,7 @@ impl CoreAnalyzer {
             return None;
         };
         match self.expression(argument)? {
-            T::Int | T::Real | T::Bool | T::Text => Some(T::Text),
+            T::Int | T::Real | T::Bool | T::Text | T::Null => Some(T::Text),
             other => {
                 self.error(
                     argument.span(),
@@ -531,6 +532,17 @@ mod tests {
         assert!(!numeric(&T::Byte));
         assert!(numeric(&T::Int));
         assert!(numeric(&T::Real));
+    }
+
+    #[test]
+    fn accepts_null_literals_and_null_equality() {
+        let source = r#"apolix "Nulls" { main {
+                let missing: Null := null;
+                out(missing);
+                out(null == null);
+                out(to_text(null));
+            } }"#;
+        assert!(analyze_source(source).is_ok());
     }
 
     #[test]

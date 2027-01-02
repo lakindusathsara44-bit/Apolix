@@ -1,0 +1,20 @@
+# Counted repeat loop: run the block five times.
+.v repeat_count = 0
+
+.r 5 {
+    .l "Repeat loop"
+    repeat_count <- repeat_count + 1
+}
+
+.l "Repeat count:"
+.l repeat_count
+
+# While loop: continue while the condition is true.
+.v number = 1
+
+.w number <= 5 {
+    .l number
+    number <- number + 1
+}
+
+.l "Loop finished"

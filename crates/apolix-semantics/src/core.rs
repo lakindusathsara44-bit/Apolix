@@ -704,5 +704,4 @@ mod tests {
             "Unit return type and discarded call remain valid"
         );
     }
-
 }

@@ -1,0 +1,29 @@
+apolix "Calculator" {
+    fn add(a: Real, b: Real) -> Real {
+        return a + b;
+    }
+
+    fn subtract(a: Real, b: Real) -> Real {
+        return a - b;
+    }
+
+    fn multiply(a: Real, b: Real) -> Real {
+        return a * b;
+    }
+
+    fn divide(a: Real, b: Real) -> Real {
+        return a / b;
+    }
+
+    main {
+        let first: Real := 24.0;
+        let second: Real := 6.0;
+
+        out("First number: " + to_text(first));
+        out("Second number: " + to_text(second));
+        out("Addition: " + to_text(add(first, second)));
+        out("Subtraction: " + to_text(subtract(first, second)));
+        out("Multiplication: " + to_text(multiply(first, second)));
+        out("Division: " + to_text(divide(first, second)));
+    }
+}

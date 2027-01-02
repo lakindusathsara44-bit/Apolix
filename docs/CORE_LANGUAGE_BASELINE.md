@@ -1,10 +1,10 @@
-# Apolix Core Language Baseline 0.2
+# Apolix Core Language Baseline 0.2.1
 
 **Status:** implementation-aligned baseline for the currently supported language subset. This document is not a 1.0 language freeze.
 **Applies to:** `parse_core`, `analyze_core`, the typed IR, APXB 0.2, and the bytecode VM.
 **Normative intent:** where this document says "supported", it describes behavior that must be covered by conformance tests. Unimplemented syntax and types are not part of the supported language.
 
-The standalone [Formal Grammar 0.2](FORMAL_GRAMMAR.md) document contains the lexical productions and complete parser grammar. This baseline remains authoritative for semantic and runtime behavior.
+The standalone [Formal Grammar 0.2.1](FORMAL_GRAMMAR.md) document contains the lexical productions and complete parser grammar. This baseline remains authoritative for semantic and runtime behavior.
 
 ## 1. Source files and program forms
 
@@ -143,9 +143,11 @@ Static rules in the current core analyzer:
 
 - `let` creates an immutable binding; `var` and Dot `.v` create mutable bindings.
 - Function parameters are immutable.
+- `Unit` is valid only as a function return type. Parameters and variables cannot have type `Unit`; a `Unit`-returning call is valid only as a standalone expression statement, not as a value.
 - Duplicate declarations in one scope are errors; nested blocks may shadow outer bindings.
 - Initializer, assignment, and argument types must match, except for the documented numeric promotion below.
 - Only `Int` and `Real` are supported numeric source types. `Byte` is rejected by core semantic analysis even though reserved parser/IR representations exist.
+- Integer literals must fit the signed 64-bit range and Real literals must parse to a finite IEEE-754 binary64 value. Violations are compile-time semantic errors reported by both `apolix check` and `apolix run`.
 - Mixed `Int`/`Real` arithmetic produces `Real`; otherwise numeric arithmetic produces `Int`.
 - `+` supports numeric addition or `Text` concatenation.
 - Logical operators require `Bool`; conditions require `Bool`; repeat counts require `Int`.

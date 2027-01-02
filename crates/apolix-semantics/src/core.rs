@@ -143,6 +143,7 @@ impl CoreAnalyzer {
         self.validate_type(&function.return_type, function.span);
         for parameter in &function.parameters {
             self.validate_type(&parameter.ty, parameter.span);
+            self.validate_value_type(&parameter.ty, parameter.span, "parameter", &parameter.name);
             // Parameters are immutable in the initial core language.
             self.declare(&parameter.name, parameter.ty.clone(), parameter.span, false);
         }
@@ -182,6 +183,7 @@ impl CoreAnalyzer {
                 match declared {
                     Some(actual_type) => {
                         self.validate_type(&actual_type, *span);
+                        self.validate_value_type(&actual_type, *span, "variable", name);
                         if let (Some(expected), Some(actual)) = (ty.as_ref(), inferred.as_ref()) {
                             self.compatible(expected, actual, value.span(), "initializer");
                         }
@@ -287,8 +289,23 @@ impl CoreAnalyzer {
 
     fn expression(&mut self, expression: &E) -> Option<T> {
         match expression {
-            E::Integer(_, _) => Some(T::Int),
-            E::Real(_, _) => Some(T::Real),
+            E::Integer(raw, span) => {
+                if raw.replace('_', "").parse::<i64>().is_err() {
+                    self.error(*span, "integer literal is outside the supported signed 64-bit range");
+                    None
+                } else {
+                    Some(T::Int)
+                }
+            }
+            E::Real(raw, span) => {
+                let parsed = raw.replace('_', "").parse::<f64>();
+                if !matches!(parsed, Ok(value) if value.is_finite()) {
+                    self.error(*span, "real literal is outside the supported finite binary64 range");
+                    None
+                } else {
+                    Some(T::Real)
+                }
+            },
             E::Text(_, _) => Some(T::Text),
             E::Bool(_, _) => Some(T::Bool),
             E::Identifier(name, span) => match self.lookup(name) {
@@ -454,6 +471,12 @@ impl CoreAnalyzer {
                 format!("unknown type '{name}'; user-defined types are not available yet"),
             ),
             _ => {}
+        }
+    }
+
+    fn validate_value_type(&mut self, ty: &T, span: Span, kind: &str, name: &str) {
+        if *ty == T::Unit {
+            self.error(span, format!("{kind} '{name}' cannot have type Unit"));
         }
     }
 
@@ -626,4 +649,33 @@ mod tests {
                 .any(|e| e.message.contains("unknown function"))
         );
     }
+    #[test]
+    fn rejects_integer_literals_outside_signed_64_bit_range_during_analysis() {
+        let source = r#"apolix "IntegerRange" { main { let value := 9223372036854775808; } }"#;
+        let errors = analyze_source(source).expect_err("out-of-range Int must fail analysis");
+        assert!(errors.iter().any(|error| error.message.contains("signed 64-bit range")));
+    }
+
+    #[test]
+    fn rejects_non_finite_real_literals_during_analysis() {
+        let digits = "9".repeat(400);
+        let source = format!("apolix \"RealRange\" {{ main {{ let value := {digits}.0; }} }}");
+        let errors = analyze_source(&source).expect_err("out-of-range Real must fail analysis");
+        assert!(errors.iter().any(|error| error.message.contains("finite binary64 range")));
+    }
+
+    #[test]
+    fn rejects_unit_parameters_and_variables_but_allows_unit_returns() {
+        let parameter = r#"apolix "UnitParameter" { fn invalid(value: Unit) -> Unit { return; } main {} }"#;
+        let errors = analyze_source(parameter).expect_err("Unit parameter must be rejected");
+        assert!(errors.iter().any(|error| error.message.contains("parameter 'value' cannot have type Unit")));
+
+        let variable = r#"apolix "UnitVariable" { fn nothing() -> Unit { return; } main { let value := nothing(); } }"#;
+        let errors = analyze_source(variable).expect_err("Unit variable must be rejected");
+        assert!(errors.iter().any(|error| error.message.contains("variable 'value' cannot have type Unit")));
+
+        let valid = r#"apolix "UnitReturn" { fn nothing() -> Unit { return; } main { nothing(); } }"#;
+        assert!(analyze_source(valid).is_ok(), "Unit return type and discarded call remain valid");
+    }
+
 }

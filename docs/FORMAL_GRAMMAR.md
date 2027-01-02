@@ -1,9 +1,9 @@
-# Apolix Formal Grammar 0.2
+# Apolix Formal Grammar 0.2.1
 
 **Status:** implementation-aligned formal grammar for the current core parser. This document describes the parser's accepted structure; it is not a 1.0 language freeze.
 **Scope:** the `parse_core` pipeline used by `apolix check` and `apolix run`. The separate legacy v0.1 parser is out of scope.
 
-This grammar is normative for the *syntactic shape* of the current 0.2 core subset. Static validity and runtime behavior are additionally constrained by [Core Language Baseline 0.2](CORE_LANGUAGE_BASELINE.md). A token being recognized by the lexer does not make it a supported construct.
+This grammar is normative for the *syntactic shape* of the current 0.2 core subset. Static validity and runtime behavior are additionally constrained by [Core Language Baseline 0.2.1](CORE_LANGUAGE_BASELINE.md). A token being recognized by the lexer does not make it a supported construct.
 
 ## 1. Notation
 
@@ -104,7 +104,8 @@ statement       = declaration
                 | call_stmt
                 | when_stmt
                 | loop_stmt
-                | while_stmt ;
+                | while_stmt
+                | dot_statement ;
 
 declaration     = ("let" | "var"), identifier, [ ":", type_name ],
                   ":=", expression ;
@@ -123,7 +124,7 @@ argument_list   = expression, { ",", expression } ;
 
 A declaration always has an initializer. `let` declares an immutable local; `var` declares a mutable local. Assignment targets are simple identifiers. A call statement is syntactically a named call; calls used as expressions are covered by the expression grammar.
 
-The grammar permits a bare or valued `return` syntactically. Whether it is valid depends on semantic context: returns are allowed only inside functions, and the returned value must match the function's declared return type. A `Unit` function may use a bare return.
+Dot commands are accepted as statements inside Full Syntax blocks as well as in Dot Syntax programs. The grammar permits a bare or valued `return` syntactically. Whether it is valid depends on semantic context: returns are allowed only inside functions, and the returned value must match the function's declared return type. A `Unit` function may use a bare return.
 
 ## 5. Dot Syntax
 

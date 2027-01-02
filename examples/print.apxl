@@ -1,0 +1,9 @@
+# Printing text, numbers, booleans, and expressions in Apolix.
+
+.l "Hello, Apolix!"
+.l "The answer is:"
+.l 42
+.l true
+
+.v language = "Apolix"
+.l "Welcome to " + language

@@ -291,7 +291,10 @@ impl CoreAnalyzer {
         match expression {
             E::Integer(raw, span) => {
                 if raw.replace('_', "").parse::<i64>().is_err() {
-                    self.error(*span, "integer literal is outside the supported signed 64-bit range");
+                    self.error(
+                        *span,
+                        "integer literal is outside the supported signed 64-bit range",
+                    );
                     None
                 } else {
                     Some(T::Int)
@@ -300,12 +303,15 @@ impl CoreAnalyzer {
             E::Real(raw, span) => {
                 let parsed = raw.replace('_', "").parse::<f64>();
                 if !matches!(parsed, Ok(value) if value.is_finite()) {
-                    self.error(*span, "real literal is outside the supported finite binary64 range");
+                    self.error(
+                        *span,
+                        "real literal is outside the supported finite binary64 range",
+                    );
                     None
                 } else {
                     Some(T::Real)
                 }
-            },
+            }
             E::Text(_, _) => Some(T::Text),
             E::Bool(_, _) => Some(T::Bool),
             E::Identifier(name, span) => match self.lookup(name) {
@@ -653,7 +659,11 @@ mod tests {
     fn rejects_integer_literals_outside_signed_64_bit_range_during_analysis() {
         let source = r#"apolix "IntegerRange" { main { let value := 9223372036854775808; } }"#;
         let errors = analyze_source(source).expect_err("out-of-range Int must fail analysis");
-        assert!(errors.iter().any(|error| error.message.contains("signed 64-bit range")));
+        assert!(
+            errors
+                .iter()
+                .any(|error| error.message.contains("signed 64-bit range"))
+        );
     }
 
     #[test]
@@ -661,21 +671,38 @@ mod tests {
         let digits = "9".repeat(400);
         let source = format!("apolix \"RealRange\" {{ main {{ let value := {digits}.0; }} }}");
         let errors = analyze_source(&source).expect_err("out-of-range Real must fail analysis");
-        assert!(errors.iter().any(|error| error.message.contains("finite binary64 range")));
+        assert!(
+            errors
+                .iter()
+                .any(|error| error.message.contains("finite binary64 range"))
+        );
     }
 
     #[test]
     fn rejects_unit_parameters_and_variables_but_allows_unit_returns() {
-        let parameter = r#"apolix "UnitParameter" { fn invalid(value: Unit) -> Unit { return; } main {} }"#;
+        let parameter =
+            r#"apolix "UnitParameter" { fn invalid(value: Unit) -> Unit { return; } main {} }"#;
         let errors = analyze_source(parameter).expect_err("Unit parameter must be rejected");
-        assert!(errors.iter().any(|error| error.message.contains("parameter 'value' cannot have type Unit")));
+        assert!(errors.iter().any(|error| {
+            error
+                .message
+                .contains("parameter 'value' cannot have type Unit")
+        }));
 
         let variable = r#"apolix "UnitVariable" { fn nothing() -> Unit { return; } main { let value := nothing(); } }"#;
         let errors = analyze_source(variable).expect_err("Unit variable must be rejected");
-        assert!(errors.iter().any(|error| error.message.contains("variable 'value' cannot have type Unit")));
+        assert!(errors.iter().any(|error| {
+            error
+                .message
+                .contains("variable 'value' cannot have type Unit")
+        }));
 
-        let valid = r#"apolix "UnitReturn" { fn nothing() -> Unit { return; } main { nothing(); } }"#;
-        assert!(analyze_source(valid).is_ok(), "Unit return type and discarded call remain valid");
+        let valid =
+            r#"apolix "UnitReturn" { fn nothing() -> Unit { return; } main { nothing(); } }"#;
+        assert!(
+            analyze_source(valid).is_ok(),
+            "Unit return type and discarded call remain valid"
+        );
     }
 
 }

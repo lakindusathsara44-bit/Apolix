@@ -119,4 +119,21 @@ mod tests {
         assert_eq!(diagnostics.len(), 1);
         assert_eq!((diagnostics[0].line, diagnostics[0].column), (1, 4));
     }
+    #[test]
+    fn check_and_compile_reject_the_same_als_0_2_1_invalid_programs() {
+        let huge_integer = r#"apolix "IntegerRange" { main { let value := 9223372036854775808; } }"#;
+        let huge_real = format!(
+            "apolix \"RealRange\" {{ main {{ let value := {}.0; }} }}",
+            "9".repeat(400)
+        );
+        let unit_parameter = r#"apolix "UnitParameter" { fn invalid(value: Unit) -> Unit { return; } main {} }"#;
+        let unit_variable = r#"apolix "UnitVariable" { fn nothing() -> Unit { return; } main { let value := nothing(); } }"#;
+
+        for source in [huge_integer, huge_real.as_str(), unit_parameter, unit_variable] {
+            let checked = check(source).expect_err("check must reject invalid source");
+            let compiled = compile(source).expect_err("compile must reject invalid source");
+            assert_eq!(checked, compiled, "check/compile diagnostics differ for {source}");
+        }
+    }
+
 }
